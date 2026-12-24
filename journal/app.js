@@ -121,8 +121,8 @@ const befOpen = t => t.before ? !!t.outcome : D.mode === 'both';
 
 const box = n => `<svg width="${n * 17 - 3}" height="14" aria-hidden="true">${[...Array(n)].map((_, i) => `<rect x="${i * 17 + 1}" y="1" width="12" height="12" rx="3" fill="${n === 2 && !i ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2"/>`).join('')}</svg>`;
 const HINT = {
-  both: '<strong>Best for learning.</strong> See your plan and the result side by side. Uses up to 2 photos for each trade.',
-  after: '<strong>Saves your storage.</strong> Only 1 photo for each trade, and it is quicker to fill in.'
+  both: `<strong>Best for learning.</strong> See your plan and the result side by side. Uses up to 2 of your ${store.photoLimit} free photos.`,
+  after: `<strong>Saves your limit.</strong> Uses only 1 of your ${store.photoLimit} free photos, and it is quicker to fill in.`
 };
 const modeSwitch = () => `<div class="mode"><div class="switch" role="radiogroup" aria-label="Which charts do you save?">${[['both', 'Before + after', 2], ['after', 'Only after', 1]].map(([k, l, n]) => `<label><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}><span>${box(n)}${l}</span></label>`).join('')}</div><p class="soft" id="hint" aria-live="polite">${HINT[D.mode]}</p></div>`;
 const plans = () => {
