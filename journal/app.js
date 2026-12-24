@@ -119,6 +119,8 @@ const readEnd = f => {
 // The before chart can be added or changed later, unless it is already there while finishing a trade.
 const befOpen = t => t.before ? !!t.outcome : D.mode === 'both';
 
+const box = n => `<svg width="${n * 17 - 3}" height="14" aria-hidden="true">${[...Array(n)].map((_, i) => `<rect x="${i * 17 + 1}" y="1" width="12" height="12" rx="3" fill="${n === 2 && !i ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2"/>`).join('')}</svg>`;
+const modeSwitch = () => `<div class="switch" role="radiogroup" aria-label="Which charts do you save?">${[['both', 'Before + after', 2], ['after', 'Only after', 1]].map(([k, l, n]) => `<label><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}><span>${box(n)}${l}</span></label>`).join('')}</div>`;
 const plans = () => {
   const n = D.trades.reduce((s, t) => s + isPhoto(t.before) + isPhoto(t.after), 0);
   return `<h1 style="margin-top:12px">Plans</h1>
@@ -146,7 +148,7 @@ const V = {
   add() {
     if (!D.rules.length) return `<h1>Write your rules first</h1><p>You tick your rules on every trade, so add at least one before you start.</p><button class="btn" data-go="rules">Write my rules</button>`;
     return `<h1>Add a trade</h1><form id="fadd" style="display:grid;gap:24px" novalidate>
-      <fieldset><legend style="margin-bottom:7px">Which charts do you save?</legend><div class="pick two">${[['both', 'Before and after'], ['after', 'Only after']].map(([k, l]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      ${modeSwitch()}
       <div class="field"><label for="sym">Pair</label><input id="sym" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(D.trades[0]?.symbol || 'XAUUSD')}"></div>
       <fieldset><legend style="margin-bottom:7px">Direction</legend><div class="pick two"><label class="opt"><input type="radio" name="dir" value="long" checked>Buy</label><label class="opt"><input type="radio" name="dir" value="short">Sell</label></div></fieldset>
       ${D.mode === 'both' ? chartField('bef', 'Chart before entry', '') : ''}
@@ -175,7 +177,7 @@ const V = {
       : `<li class="rule"><b>${i + 1}</b><span>${esc(r.text)}</span><button class="link" data-edit="${r.id}" style="padding:8px 10px" aria-label="Edit rule ${i + 1}">Edit</button></li>`).join('')}</ol>
     <form id="frule" class="card"><div class="field"><label for="nr">Add a rule</label><input id="nr" type="text" maxlength="200" autocomplete="off" placeholder="Write one step"></div><button class="btn">Add rule</button></form>
     <p class="soft">If you change a rule later, your old trades keep the old wording.</p>
-    <fieldset class="card"><legend class="sr">Which charts do you save?</legend><h2 aria-hidden="true">Which charts do you save?</h2><div class="pick">${[['both', 'Before and after the trade'], ['after', 'Only after the trade']].map(([k, l]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    <fieldset class="card"><legend class="sr">Which charts do you save?</legend><h2 aria-hidden="true">Which charts do you save?</h2>${modeSwitch()}</fieldset>
     ${plans()}`,
 
   week() {
