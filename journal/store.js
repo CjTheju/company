@@ -4,15 +4,17 @@ const store = (() => {
   const db = supabase.createClient('https://cteepaespxayzwmooyfd.supabase.co', 'sb_publishable_f3HPvuKU0u_7K4PWvwDIYQ_3KiIeCny');
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const urls = new Map(), box = db.storage.from('charts');
+  // Only the parts of the Google profile that the page needs.
+  const person = u => u && { id: u.id, email: u.email || '', name: (u.user_metadata?.full_name || u.user_metadata?.name || '').trim() || (u.email || 'Trader').split('@')[0] };
   const s = {
     user: null,
-    photoLimit: 50,
+    photoLimit: 50, accountLimit: 2,
     photo: ref => urls.get(ref) || '',
     async init() {
       const { data } = await db.auth.getSession();
-      s.user = data.session?.user ?? null;
+      s.user = person(data.session?.user) || null;
       db.auth.onAuthStateChange((event, session) => {
-        const had = !!s.user; s.user = session?.user ?? null;
+        const had = !!s.user; s.user = person(session?.user) || null;
         if (had && !s.user) location.reload();
       });
       if (location.hash || location.search) history.replaceState(null, '', location.pathname);
@@ -20,11 +22,16 @@ const store = (() => {
     async signIn() { ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })); },
     async signOut() { s.user = null; ok(await db.auth.signOut({ scope: 'local' })); },
     async load() {
-      const [rules, trades, prof] = await Promise.all([
-        db.from('rules').select('id,rule_text').eq('is_active', true).order('position').order('created_at').then(ok),
+      const [accounts, rules, trades, prof] = await Promise.all([
+        db.from('accounts').select('id,name,market,type,broker,currency,capital').order('created_at').then(ok),
+        db.from('rules').select('id,rule_text,account_id').eq('is_active', true).order('position').order('created_at').then(ok),
         db.from('trades').select('*,trade_rules(rule_text,followed)').order('opened_at', { ascending: false }).limit(1000).then(ok),
         db.from('profiles').select('chart_mode').maybeSingle().then(ok)
       ]);
+      // Rules and trades saved before accounts existed move into the first account.
+      if (accounts.length) for (const [name, rows] of [['rules', rules], ['trades', trades]]) if (rows.some(x => !x.account_id)) {
+        ok(await db.from(name).update({ account_id: accounts[0].id }).is('account_id', null)); rows.forEach(x => x.account_id ||= accounts[0].id);
+      }
       // Photos are private, so each one needs a short-lived address made for this person.
       const need = trades.flatMap(t => [t.before_url, t.after_url]).filter(u => u?.startsWith('photo:'));
       for (let i = 0; i < need.length; i += 200) {
@@ -33,10 +40,11 @@ const store = (() => {
       }
       return {
         mode: prof?.chart_mode || 'both',
-        rules: rules.map(r => ({ id: r.id, text: r.rule_text })),
+        accounts: accounts.map(x => ({ ...x, broker: x.broker || '', capital: x.capital == null ? null : +x.capital })),
+        rules: rules.map(r => ({ id: r.id, account: r.account_id, text: r.rule_text })),
         trades: trades.map(t => ({
-          id: t.id, symbol: t.symbol, direction: t.direction, before: t.before_url || '', after: t.after_url || '',
-          outcome: t.outcome, r: t.result_r == null ? null : +t.result_r, why: t.entry_note || '', note: t.note || '', opened: t.opened_at,
+          id: t.id, account: t.account_id, symbol: t.symbol, direction: t.direction, before: t.before_url || '', after: t.after_url || '',
+          outcome: t.outcome, r: t.result_r == null ? null : +t.result_r, why: t.entry_note || '', note: t.note || '', opened: t.opened_at, closed: t.closed_at, money: t.money == null ? null : +t.money,
           rules: t.trade_rules.map(r => ({ text: r.rule_text, followed: r.followed }))
         }))
       };
@@ -53,18 +61,27 @@ const store = (() => {
       return 'photo:' + path;
     },
     async dropPhotos(refs) { ok(await box.remove(refs.map(u => u.slice(6)))); },
-    async addRule(text) { ok(await db.from('rules').insert({ rule_text: text })); },
+    async saveAccount({ id, ...v }) {
+      v.broker ||= null;
+      if (id) { ok(await db.from('accounts').update(v).eq('id', id)); return id; }
+      const { data, error } = await db.from('accounts').insert(v).select('id').single();
+      if (error?.code === '42501') error.friendly = `The free plan has ${s.accountLimit} accounts. More are coming with the paid plan.`;
+      if (error) throw error;
+      return data.id;
+    },
+    async deleteAccount(id) { ok(await db.from('accounts').delete().eq('id', id)); },
+    async addRule(text, account) { ok(await db.from('rules').insert({ rule_text: text, account_id: account })); },
     async editRule(id, text) { ok(await db.from('rules').update({ rule_text: text }).eq('id', id)); },
     async removeRule(id) { ok(await db.from('rules').update({ is_active: false }).eq('id', id)); },
     async addTrade(t) {
       ok(await db.rpc('save_trade', {
-        p_trade: { symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why, after_url: t.after || '', outcome: t.outcome || '', result_r: t.r == null ? '' : String(t.r), note: t.note || '' },
+        p_trade: { account_id: t.account, money: t.money == null ? '' : String(t.money), symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why, after_url: t.after || '', outcome: t.outcome || '', result_r: t.r == null ? '' : String(t.r), note: t.note || '' },
         p_rules: t.rules.map(r => ({ rule_id: r.id, rule_text: r.text, followed: r.followed }))
       }));
     },
     async finishTrade(id, v) {
       const old = ok(await db.from('trades').select('closed_at').eq('id', id).single());
-      ok(await db.from('trades').update({ outcome: v.outcome, before_url: v.before || null, after_url: v.after || null, result_r: v.r, note: v.note || null, entry_note: v.why || null, closed_at: old.closed_at || new Date().toISOString() }).eq('id', id));
+      ok(await db.from('trades').update({ outcome: v.outcome, before_url: v.before || null, after_url: v.after || null, result_r: v.r, money: v.money, note: v.note || null, entry_note: v.why || null, closed_at: old.closed_at || new Date().toISOString() }).eq('id', id));
     },
     async deleteTrade(id) { ok(await db.from('trades').delete().eq('id', id)); }
   };
