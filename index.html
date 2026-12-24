@@ -1,142 +1,178 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FXPERTS</title>
-  <link rel="icon" href="Logo transparentfull8.png" type="image/png">
-
-  <style>
-    :root {
-      --gold: #f7b500;
-      --dark: #000000;
-    }
-
-    * { margin:0; padding:0; box-sizing:border-box; }
-    html, body {
-      height: 100%;
-      background: var(--dark);
-      overflow: hidden;
-      font-family: 'Poppins', 'Inter', sans-serif;
-    }
-
-    #loader {
-      position: fixed;
-      inset: 0;
-      background: var(--dark);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      z-index: 999999;
-      padding: 10px;
-      text-align: center;
-    }
-
-    /* Ring wrapper for responsive alignment */
-    .loader-ring-wrapper {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: clamp(130px, 40vw, 180px);
-      height: clamp(130px, 40vw, 180px);
-    }
-
-    .loader-ring {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border: 4px solid transparent;
-      border-top-color: var(--gold);
-      border-right-color: var(--gold);
-      border-radius: 50%;
-      animation: spin 1.5s linear infinite;
-      box-shadow: 0 0 60px rgba(247, 181, 0, 0.7);
-    }
-
-    /* Logo centered inside ring */
-    .loader-logo {
-      width: 50%;
-      max-width: 110px;
-      z-index: 10;
-      filter: drop-shadow(0 0 35px rgba(247, 181, 0, 0.8));
-      animation: logoFloat 2s infinite alternate ease-in-out;
-    }
-
-    /* Loading Text stays below */
-    .load-text {
-      margin-top: 28px;
-      font-size: clamp(12px, 4vw, 18px);
-      font-weight: 500;
-      letter-spacing: clamp(6px, 2.5vw, 14px);
-      color: #fff;
-      text-transform: uppercase;
-      opacity: 0.85;
-      white-space: nowrap;
-      animation: textPulse 2s infinite alternate;
-    }
-
-    /* Exit Animations */
-    .exit-logo {
-      transition: transform 0.9s ease, opacity 0.9s ease;
-      transform: translateY(-120px) scale(1.2);
-      opacity: 0;
-    }
-
-    .exit-loader {
-      transition: opacity 0.9s ease;
-      opacity: 0;
-    }
-
-    /* Animations */
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes logoFloat {
-      from { transform: translateY(0) scale(1); }
-      to   { transform: translateY(-8px) scale(1.05); }
-    }
-
-    @keyframes textPulse {
-      from { opacity: 0.6; text-shadow: 0 0 15px var(--gold); }
-      to   { opacity: 1;   text-shadow: 0 0 35px var(--gold); }
-    }
-
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FXPERTS Learning: gold and forex education</title>
+<meta name="description" content="Practical gold and forex classes, mentorship and a free trade journal that prepare you to make your own trading decisions.">
+<link rel="canonical" href="https://www.fxperts.in/">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1426">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FXPERTS Learning: gold and forex education">
+<meta property="og:description" content="Practical gold and forex classes, mentorship and a free trade journal that prepare you to make your own trading decisions.">
+<meta property="og:url" content="https://www.fxperts.in/">
+<meta property="og:image" content="https://www.fxperts.in/assets/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Lato;font-weight:400;font-display:swap;src:url(assets/lato-400.woff2) format("woff2")}
+@font-face{font-family:Lato;font-weight:700;font-display:swap;src:url(assets/lato-700.woff2) format("woff2")}
+@font-face{font-family:Lato;font-weight:900;font-display:swap;src:url(assets/lato-900.woff2) format("woff2")}
+@font-face{font-family:"Malayalam Pha";font-weight:700;font-display:swap;src:url(assets/malayalam-pha.woff2) format("woff2")}
+:root{color-scheme:light}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:#0B1426}
+a{color:inherit;text-decoration:none;transition:opacity .15s}
+a:hover{opacity:.86}
+a:focus-visible{outline:3px solid #648AFF;outline-offset:3px;border-radius:6px}
+h1,h2,h3{text-wrap:balance}
+@media (max-width:389px){header nav{gap:4px 10px!important;font-size:15px!important}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}a{transition:none}}
+</style>
 </head>
-
 <body>
+<div style="font-family: Lato, sans-serif; background: #0B1426; color: #F5F7FA; font-size: 18px; line-height: 1.55">
 
-  <div id="loader">
-    <div class="loader-ring-wrapper">
-      <div class="loader-ring"></div>
-      <img src="Logo transparentfull8.png" class="loader-logo" alt="FXPERTS Logo">
-    </div>
-    <div class="load-text">Loading...</div>
-  </div>
+<header style="max-width: 1160px; margin: 0 auto; padding: 16px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px">
+<a href="#top" style="display: block; margin-left: -14px"><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning" style="display: block; width: 256px; height: auto"></a>
+<nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(14px, 2.4vw, 28px); font-size: 16px; font-weight: 700">
+<a href="#programs" style="padding: 12px 0">Programs</a>
+<a href="#journal" style="padding: 12px 0">Journal</a>
+<a href="#about" style="padding: 12px 0">About</a>
+<a href="https://wa.me/918848762125" target="_blank" rel="noopener" style="padding: 12px 14px; border-radius: 8px; background: #F5F7FA; color: #0B1426">WhatsApp</a>
+</nav>
+</header>
+<main>
 
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const loader = document.getElementById('loader');
-      const logo = loader.querySelector('.loader-logo');
+<section id="top" style="max-width: 1160px; margin: 0 auto; padding: clamp(20px, 3vw, 40px) 28px clamp(56px, 7.5vw, 96px); display: flex; flex-wrap: wrap; align-items: center; gap: 40px 56px">
+<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+<h1 style="margin: 0; font-size: clamp(42px, 6.2vw, 80px); line-height: 1.02; letter-spacing: -0.025em; font-weight: 900">Expertise Creates Independence.</h1>
+<p style="margin: 0; font-size: 21px; color: #C8D1E0; max-width: 28em">Practical gold and forex education that prepares you to make your own trading decisions.</p>
+</div>
+<nav aria-label="Choose where to start" style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<a href="#programs" style="display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #2855E8; color: #ffffff; border-radius: 16px; padding: 30px 28px"><span style="min-width: 0"><strong style="display: block; font-size: 28px; line-height: 1.2; font-weight: 900; margin-bottom: 6px">I want to learn trading</strong><span style="display: block; color: #ffffff">Live classes and mentorship</span></span><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="flex: none"><path d="M5 14h17M15 7l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8"></path></svg></a>
+<a href="#journal" style="display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #F5F7FA; color: #0B1426; border-radius: 16px; padding: 30px 28px"><span style="min-width: 0"><strong style="display: block; font-size: 28px; line-height: 1.2; font-weight: 900; margin-bottom: 6px">I want the free journal</strong><span style="display: block; color: #46536B">For any trader, with your own rules</span></span><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="flex: none"><path d="M5 14h17M15 7l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8"></path></svg></a>
+<a href="https://whatsapp.com/channel/0029VbBLyOJ5q08fW2Q5pp1K" target="_blank" rel="noopener" style="align-self: flex-start; padding: 12px 4px; font-weight: 700; text-decoration: underline; text-underline-offset: 5px">Just looking? Join our free WhatsApp channel</a>
+</nav>
+</section>
 
-      // Show loader for 3 seconds
-      setTimeout(() => {
-        // Animate logo up + fade
-        logo.classList.add('exit-logo');
+<section style="background: #F5F7FA; color: #0B1426">
+<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 56px">
+<h2 style="margin: 0; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 900; max-width: 19em">We give traders the <span style="color: #2855E8">knowledge</span>, <span style="color: #2855E8">guidance</span> and <span style="color: #2855E8">tools</span> to become independent.</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 40px 48px">
+<div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Knowledge</h3><p style="margin: 0 0 12px; color: #46536B">Live classes that take you from the basics to a complete gold strategy.</p><a href="#programs" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">See the programs</a></div>
+<div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Guidance</h3><p style="margin: 0 0 12px; color: #46536B">Trade breakdowns and mentorship, with psychology and risk included.</p><a href="#about" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">Meet your mentor</a></div>
+<div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Tools</h3><p style="margin: 0 0 12px; color: #46536B">A free trade journal for every trader, and a private indicator for our students.</p><a href="#journal" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">See the journal</a></div>
+</div>
+</div>
+</section>
 
-        // Fade out loader background
-        loader.classList.add('exit-loader');
+<section id="programs" style="background: #ffffff; color: #0B1426">
+<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 40px">
+<h2 style="margin: 0; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 900">Programs</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px">
+<div style="background: #F5F7FA; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
+<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">Basics to Advanced</h3>
+<p style="margin: 0; color: #46536B">For new traders</p>
+<p style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">₹15,000</p>
+<ul style="margin: 0 0 8px; padding: 0 0 0 20px; color: #2A364C"><li>2 weeks of live training</li><li>Group class</li><li>Gold strategy included</li><li>Community access</li></ul>
+<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Basics%20to%20Advanced." target="_blank" rel="noopener" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #0B1426; color: #ffffff; font-weight: 700; text-align: center">Enrol on WhatsApp</a></div>
+<div style="background: #2855E8; color: #ffffff; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
+<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">Advanced Gold Mastering</h3>
+<p style="margin: 0">For intermediate traders</p>
+<p style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">₹10,000</p>
+<ul style="margin: 0 0 8px; padding: 0 0 0 20px"><li>Complete gold strategy</li><li>Live trading sessions</li><li>Group class</li><li>Community access</li></ul>
+<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Advanced%20Gold%20Mastering." target="_blank" rel="noopener" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #ffffff; color: #0B1426; font-weight: 700; text-align: center">Enrol on WhatsApp</a></div>
+<div style="background: #F5F7FA; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
+<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">1-on-1 Mentorship</h3>
+<p style="margin: 0; color: #46536B">For personal training</p>
+<p style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">₹25,000</p>
+<ul style="margin: 0 0 8px; padding: 0 0 0 20px; color: #2A364C"><li>Private sessions</li><li>Flexible class timing</li><li>Topics you choose</li><li>Gold strategy included</li></ul>
+<a href="tel:+918848762125" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #0B1426; color: #ffffff; font-weight: 700; text-align: center">Call for details</a></div>
+</div>
+</div>
+</section>
 
-        // Redirect after animation
-        setTimeout(() => {
-          window.location.href = "Page.html"; // Replace with your main page
-        }, 900); // match transition duration
-      }, 1000); // loader visible duration
-    });
-  </script>
+<section id="students" style="background: #0B1426; color: #F5F7FA">
+<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 56px">
+<h2 style="margin: 0; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 900">Only for our students</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 56px 64px">
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<svg viewBox="0 0 520 300" style="display: block; width: 100%; height: auto; border-radius: 14px; background: #1A2742; margin-bottom: 10px" role="img" aria-label="Gold chart with two strategy areas highlighted by the private indicator">
+<rect x="96" y="196" width="400" height="38" fill="#2855E8"></rect><rect x="258" y="78" width="238" height="34" fill="#2855E8"></rect>
+<g fill="#F5F7FA"><path d="M35 60h2v64h-2zM29 72h14v40H29zM63 92h2v66h-2zM57 104h14v42H57zM91 130h2v70h-2zM85 142h14v46H85zM119 170h2v62h-2zM113 182h14v36h-14zM147 164h2v60h-2zM141 174h14v36h-14zM175 128h2v62h-2zM169 140h14v38h-14zM203 96h2v60h-2zM197 106h14v38h-14zM231 74h2v52h-2zM225 82h14v32h-14zM259 82h2v56h-2zM253 92h14v36h-14zM287 116h2v58h-2zM281 126h14v38h-14zM315 152h2v62h-2zM309 162h14v38h-14zM343 176h2v52h-2zM337 184h14v32h-14zM371 142h2v60h-2zM365 152h14v38h-14zM399 122h2v58h-2zM393 134h14v34h-14z"></path></g>
+<g font-family="Lato, sans-serif" font-size="16" font-weight="700" fill="#ffffff"><text x="484" y="221" text-anchor="end">Strategy area</text><text x="484" y="101" text-anchor="end">Strategy area</text></g>
+</svg>
+<h3 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 900">Private FXPERTS indicator</h3>
+<p style="margin: 0; color: #C8D1E0">It marks our strategy areas on your chart, so you can compare them with your own analysis. We share it only with students.</p>
+</div>
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<ul style="list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<li style="background: #1A2742; border-radius: 12px; padding: 18px 20px"><strong style="display: block; font-size: 19px; font-weight: 900">Weekly outlook</strong><span style="font-size: 17px; color: #C8D1E0">The big days ahead for gold, before the week starts.</span></li>
+<li style="background: #1A2742; border-radius: 12px; padding: 18px 20px"><strong style="display: block; font-size: 19px; font-weight: 900">War and world news</strong><span style="font-size: 17px; color: #C8D1E0">What happened, and why it matters for gold.</span></li>
+<li style="background: #1A2742; border-radius: 12px; padding: 18px 20px"><strong style="display: block; font-size: 19px; font-weight: 900">Big news days</strong><span style="font-size: 17px; color: #C8D1E0">A warning before major data and sudden moves.</span></li>
+</ul>
+<h3 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 900">Students' Telegram channel</h3>
+<p style="margin: 0; color: #C8D1E0">News explained in simple words, in one private channel. It is there to help you think, not to send you signals.</p>
+</div>
+</div>
+</div>
+</section>
 
+<section id="journal" style="background: #2855E8; color: #ffffff">
+<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 22px 48px">
+<div style="flex: 1 1 480px; min-width: 0"><h2 style="margin: 0 0 14px; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 900">A free journal for every trader</h2><p style="margin: 0; font-size: 20px">Any strategy works. You use your own rules, not ours.</p></div>
+<p style="margin: 0; padding: 14px 24px; border-radius: 8px; background: #0B1426; font-weight: 700">Coming soon</p>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px">
+<li style="background: #ffffff; color: #0B1426; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div><h3 style="margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 900"><span style="color: #2855E8">1.</span> Write your rules</h3><p style="margin: 0; color: #46536B">You do this once.</p></div>
+<div style="flex: 1 1 auto; background: #F5F7FA; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; font-weight: 700"><div style="background: #ffffff; border: 1px solid #C8D1E0; border-radius: 8px; padding: 10px 14px">My first rule</div><div style="background: #ffffff; border: 1px solid #C8D1E0; border-radius: 8px; padding: 10px 14px">My second rule</div><div style="border: 1px dashed #6C7A94; border-radius: 8px; padding: 10px 14px; color: #2855E8">+ Add a rule</div></div>
+</li>
+<li style="background: #ffffff; color: #0B1426; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div><h3 style="margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 900"><span style="color: #2855E8">2.</span> Save your trade</h3><p style="margin: 0; color: #46536B">Paste your chart link and tick your rules.</p></div>
+<div style="flex: 1 1 auto; background: #F5F7FA; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; font-weight: 700"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; font-size: 16px; font-weight: 700">
+<div><svg viewBox="0 0 220 150" style="display: block; width: 100%; height: auto; border-radius: 8px; background: #0B1426" role="img" aria-label="Chart before the trade, with target and stop placed"><rect x="112" y="18" width="92" height="75" fill="#2855E8"></rect><rect x="112" y="96" width="92" height="26" fill="#C8D1E0"></rect><g fill="#F5F7FA"><path d="M19 30h1v40h-1zM15 36h9v26h-9zM37 44h1v44h-1zM33 52h9v28h-9zM55 66h1v44h-1zM51 74h9v28h-9zM73 78h1v40h-1zM69 88h9v20h-9zM91 82h1v34h-1zM87 92h9v14h-9z"></path></g></svg><span style="display: block; padding-top: 8px">Before</span></div>
+<div><svg viewBox="0 0 220 150" style="display: block; width: 100%; height: auto; border-radius: 8px; background: #0B1426" role="img" aria-label="Chart after the trade, price reached the target"><rect x="112" y="18" width="92" height="75" fill="#2855E8"></rect><rect x="112" y="96" width="92" height="26" fill="#C8D1E0"></rect><g fill="#F5F7FA"><path d="M19 30h1v40h-1zM15 36h9v26h-9zM37 44h1v44h-1zM33 52h9v28h-9zM55 66h1v44h-1zM51 74h9v28h-9zM73 78h1v40h-1zM69 88h9v20h-9zM91 82h1v34h-1zM87 92h9v14h-9zM125 66h1v27h-1zM121 72h9v18h-9zM145 48h1v32h-1zM141 54h9v20h-9zM165 34h1v32h-1zM161 40h9v18h-9zM185 14h1v36h-1zM181 18h9v24h-9z"></path></g></svg><span style="display: block; padding-top: 8px">After</span></div>
+</div><div style="display: flex; gap: 10px; align-items: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><rect width="24" height="24" rx="6" fill="#2855E8"></rect><path d="M6 12.5l4 4 8-9" fill="none" stroke="#ffffff" stroke-width="2.6"></path></svg>My first rule</div><div style="display: flex; gap: 10px; align-items: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><rect width="24" height="24" rx="6" fill="#2855E8"></rect><path d="M6 12.5l4 4 8-9" fill="none" stroke="#ffffff" stroke-width="2.6"></path></svg>My second rule</div></div>
+</li>
+<li style="background: #ffffff; color: #0B1426; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div><h3 style="margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 900"><span style="color: #2855E8">3.</span> Check your week</h3><p style="margin: 0; color: #46536B">See how often you followed your rules.</p></div>
+<div style="flex: 1 1 auto; background: #F5F7FA; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; font-weight: 700"><div style="font-size: 20px; font-weight: 900">8 trades this week</div><div><div style="padding-bottom: 6px">6 followed every rule</div><div style="height: 16px; width: 75%; border-radius: 5px; background: #2855E8"></div></div><div><div style="padding-bottom: 6px">2 skipped a rule</div><div style="height: 16px; width: 25%; border-radius: 5px; background: #0B1426"></div></div></div>
+</li>
+</ol>
+</div>
+</section>
+
+<section id="about" style="background: #F5F7FA; color: #0B1426">
+<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-wrap: wrap; gap: 48px 72px">
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<h2 style="margin: 0; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 900">Independent traders, not dependent followers</h2>
+<p style="margin: 0; font-size: 20px; color: #2A364C">FXPERTS Learning is a modern learning ecosystem dedicated to developing independent traders through practical education, professional guidance and continuous learning.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px clamp(10px, 1.5vw, 20px); padding-top: 16px">
+<span lang="ml" style="font-family: 'Malayalam Pha', sans-serif; font-weight: 700; font-size: clamp(38px, 4.2vw, 54px); line-height: 1.3">ഫ</span><span style="font-size: 32px; color: #46536B">+</span><span style="font-weight: 900; font-size: clamp(38px, 4.2vw, 54px); line-height: 1; color: #2855E8">X</span><span style="font-size: 32px; color: #46536B">=</span><img src="assets/symbol.svg" width="330" height="230" alt="FXPERTS symbol" style="display: block; width: clamp(104px, 10.3vw, 132px); height: auto">
+</div>
+<p style="margin: 0; color: #46536B">Our symbol joins the Malayalam letter pha with the English X.</p>
+</div>
+<div style="flex: 1 1 420px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-content: start">
+<div><div style="background: #C8D1E0; border-radius: 14px; overflow: hidden"><img src="assets/thejus.jpg" width="700" height="982" loading="lazy" alt="Thejus C Jayakumar" style="display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 25%; mix-blend-mode: multiply"></div><h3 style="margin: 16px 0 2px; font-size: 21px; line-height: 1.25; font-weight: 900">Thejus C Jayakumar</h3><p style="margin: 0; color: #46536B">Founder, Chairman and Mentor</p></div>
+<div><div style="background: #C8D1E0; border-radius: 14px; overflow: hidden"><img src="assets/sabarinath.jpg" width="700" height="920" loading="lazy" alt="Sabarinath S R" style="display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 25%; mix-blend-mode: multiply"></div><h3 style="margin: 16px 0 2px; font-size: 21px; line-height: 1.25; font-weight: 900">Sabarinath S R</h3><p style="margin: 0; color: #46536B">CEO and Accountant</p></div>
+</div>
+</div>
+</section>
+
+</main>
+<footer style="background: #0B1426">
+<div style="max-width: 1160px; margin: 0 auto; padding: 72px 28px 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px 64px">
+<div style="flex: 0 1 300px; margin-left: -14px"><img src="assets/logo-legal-dark.svg" width="360" height="130" alt="FXPERTS Learning Private Limited" style="display: block; width: 100%; height: auto"></div>
+<div style="flex: 0 1 300px; display: flex; flex-direction: column; font-weight: 700"><a href="https://wa.me/918848762125" target="_blank" rel="noopener" style="padding: 9px 0">+91 88487 62125</a><a href="mailto:thejus.fxpert@gmail.com" style="padding: 9px 0">thejus.fxpert@gmail.com</a></div>
+<div style="flex: 0 1 200px; display: flex; flex-direction: column; font-weight: 700"><a href="https://www.instagram.com/thejuss.fxpert/" target="_blank" rel="noopener" style="padding: 9px 0">Instagram</a><a href="https://www.youtube.com/@thejussfxpert" target="_blank" rel="noopener" style="padding: 9px 0">YouTube</a><a href="Terms.html" style="padding: 9px 0">Terms</a></div>
+<p style="flex: 1 1 100%; margin: 0; padding-top: 24px; border-top: 1px solid #2B3850; font-size: 16px; color: #C8D1E0">Education only, not investment advice. FXPERTS Learning is not SEBI-registered. Trading carries a high risk of loss.</p>
+</div>
+</footer>
+</div>
 </body>
 </html>
