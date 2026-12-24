@@ -120,7 +120,11 @@ const readEnd = f => {
 const befOpen = t => t.before ? !!t.outcome : D.mode === 'both';
 
 const box = n => `<svg width="${n * 17 - 3}" height="14" aria-hidden="true">${[...Array(n)].map((_, i) => `<rect x="${i * 17 + 1}" y="1" width="12" height="12" rx="3" fill="${n === 2 && !i ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2"/>`).join('')}</svg>`;
-const modeSwitch = () => `<div class="switch" role="radiogroup" aria-label="Which charts do you save?">${[['both', 'Before + after', 2], ['after', 'Only after', 1]].map(([k, l, n]) => `<label><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}><span>${box(n)}${l}</span></label>`).join('')}</div>`;
+const HINT = {
+  both: '<strong>Best for learning.</strong> See your plan and the result side by side. Uses up to 2 photos for each trade.',
+  after: '<strong>Saves your storage.</strong> Only 1 photo for each trade, and it is quicker to fill in.'
+};
+const modeSwitch = () => `<div class="mode"><div class="switch" role="radiogroup" aria-label="Which charts do you save?">${[['both', 'Before + after', 2], ['after', 'Only after', 1]].map(([k, l, n]) => `<label><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}><span>${box(n)}${l}</span></label>`).join('')}</div><p class="soft" id="hint" aria-live="polite">${HINT[D.mode]}</p></div>`;
 const plans = () => {
   const n = D.trades.reduce((s, t) => s + isPhoto(t.before) + isPhoto(t.after), 0);
   return `<h1 style="margin-top:12px">Plans</h1>
@@ -242,7 +246,7 @@ document.addEventListener('click', e => {
   else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) await refresh(true); });
   else if (d.act === 'logout') run(async () => { await store.signOut(); S = { view: 'trades', filter: 'all', week: 0, id: null }; draw(true); });
 });
-document.addEventListener('change', e => { if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
+document.addEventListener('change', e => { if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); else $('#hint').innerHTML = HINT[m]; run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
 document.addEventListener('input', e => { if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
 document.addEventListener('paste', e => { const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
 document.addEventListener('submit', e => {

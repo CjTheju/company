@@ -82,3 +82,4 @@ textarea{min-height:92px;resize:vertical}
 .switch span{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:6px 10px;color:var(--silver);text-align:center;line-height:1.15;font-size:16px}
 .switch input:checked+span{color:#fff}.switch svg{flex:none}.switch:has(:focus-visible){outline:3px solid #648AFF;outline-offset:2px}
 @media(max-width:350px){.switch svg{display:none}}@media(prefers-reduced-motion:reduce){.switch::before{transition:none}}
+.mode{display:grid;gap:11px}.mode p{font-size:16px;padding:0 6px}.mode strong{color:var(--navy)}
