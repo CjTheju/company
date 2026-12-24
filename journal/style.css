@@ -74,3 +74,4 @@ textarea{min-height:92px;resize:vertical}
 .file,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.file:focus-visible+label{outline:3px solid #648AFF;outline-offset:2px}.btn.line{cursor:pointer}
 .charts.one{grid-template-columns:1fr}
 .shot button{position:relative}.shot button img{position:absolute;inset:0}
+.list{display:grid;gap:8px}.list li{padding-left:18px;position:relative}.list li::before{content:'';position:absolute;left:0;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--blue)}.soon{background:#E6EBF3;border-radius:99px;padding:5px 13px;font-size:15px}

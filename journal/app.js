@@ -119,6 +119,13 @@ const readEnd = f => {
 // The before chart can be added or changed later, unless it is already there while finishing a trade.
 const befOpen = t => t.before ? !!t.outcome : D.mode === 'both';
 
+const plans = () => {
+  const n = D.trades.reduce((s, t) => s + isPhoto(t.before) + isPhoto(t.after), 0);
+  return `<h1 style="margin-top:12px">Plans</h1>
+    <section class="card"><div class="row"><h2>Free</h2><strong class="tag">Your plan</strong></div><ul class="list"><li>Unlimited trades and TradingView links</li><li>Your own rules and week review</li><li>${store.photoLimit} chart photos</li></ul><p><strong>${n} of ${store.photoLimit} photos used</strong></p></section>
+    <section class="card"><div class="row"><h2>Paid</h2><strong class="soon">Coming soon</strong></div><ul class="list"><li>AI help to write your strategy as clear rules</li><li>Many more chart photos</li><li>Monthly reports on the rules you skip</li></ul></section>`;
+};
+
 const V = {
   login: () => `<img src="assets/symbol-metallic.svg" width="346" height="246" alt="" style="width:170px;height:auto;margin-left:-6px">
     <h1>Your trades. Your rules.</h1>
@@ -167,7 +174,8 @@ const V = {
       : `<li class="rule"><b>${i + 1}</b><span>${esc(r.text)}</span><button class="link" data-edit="${r.id}" style="padding:8px 10px" aria-label="Edit rule ${i + 1}">Edit</button></li>`).join('')}</ol>
     <form id="frule" class="card"><div class="field"><label for="nr">Add a rule</label><input id="nr" type="text" maxlength="200" autocomplete="off" placeholder="Write one step"></div><button class="btn">Add rule</button></form>
     <p class="soft">If you change a rule later, your old trades keep the old wording.</p>
-    <fieldset class="card"><legend class="sr">Which charts do you save?</legend><h2 aria-hidden="true">Which charts do you save?</h2><div class="pick">${[['both', 'Before and after the trade'], ['after', 'Only after the trade']].map(([k, l]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>`,
+    <fieldset class="card"><legend class="sr">Which charts do you save?</legend><h2 aria-hidden="true">Which charts do you save?</h2><div class="pick">${[['both', 'Before and after the trade'], ['after', 'Only after the trade']].map(([k, l]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    ${plans()}`,
 
   week() {
     const a = new Date(); a.setHours(0, 0, 0, 0); a.setDate(a.getDate() - (a.getDay() + 6) % 7 + S.week * 7);

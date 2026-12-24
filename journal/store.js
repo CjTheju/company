@@ -6,6 +6,7 @@ const store = (() => {
   const urls = new Map(), box = db.storage.from('charts');
   const s = {
     user: null,
+    photoLimit: 50,
     photo: ref => urls.get(ref) || '',
     async init() {
       const { data } = await db.auth.getSession();
@@ -45,8 +46,8 @@ const store = (() => {
       const path = `${s.user.id}/${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
       const { error } = await box.upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
       if (error) {
-        const { data } = await box.list(s.user.id, { limit: 200 });
-        if (data?.length >= 200) error.friendly = 'You have used all 200 photos. Paste a TradingView link, or delete a trade you no longer need.';
+        const { data } = await box.list(s.user.id, { limit: s.photoLimit });
+        if (data?.length >= s.photoLimit) error.friendly = `You have used all ${s.photoLimit} free photos. Paste a TradingView link, or delete a trade you no longer need.`;
         throw error;
       }
       return 'photo:' + path;
