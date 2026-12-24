@@ -146,6 +146,7 @@ const V = {
   add() {
     if (!D.rules.length) return `<h1>Write your rules first</h1><p>You tick your rules on every trade, so add at least one before you start.</p><button class="btn" data-go="rules">Write my rules</button>`;
     return `<h1>Add a trade</h1><form id="fadd" style="display:grid;gap:24px" novalidate>
+      <fieldset><legend style="margin-bottom:7px">Which charts do you save?</legend><div class="pick two">${[['both', 'Before and after'], ['after', 'Only after']].map(([k, l]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <div class="field"><label for="sym">Pair</label><input id="sym" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(D.trades[0]?.symbol || 'XAUUSD')}"></div>
       <fieldset><legend style="margin-bottom:7px">Direction</legend><div class="pick two"><label class="opt"><input type="radio" name="dir" value="long" checked>Buy</label><label class="opt"><input type="radio" name="dir" value="short">Sell</label></div></fieldset>
       ${D.mode === 'both' ? chartField('bef', 'Chart before entry', '') : ''}
@@ -205,6 +206,14 @@ function draw(focus) {
   if (v === 'add') left();
   if (focus) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
+// Changing the chart choice keeps what is already typed.
+function redrawAdd() {
+  const keep = { sym: $('#sym').value, why: $('#why').value, dir: $('#fadd').dir.value, rules: [...app.querySelectorAll('[name=rule]:checked')].map(i => i.value) };
+  draw(); $('#sym').value = keep.sym; $('#why').value = keep.why;
+  app.querySelector(`[name=dir][value=${keep.dir}]`).checked = true;
+  keep.rules.forEach(v => app.querySelector(`[name=rule][value="${v}"]`).checked = true);
+  left(); app.querySelector('[name=mode]:checked').focus({ preventScroll: true });
+}
 const refresh = async f => { D = await store.load(); draw(f); };
 let tt; const toast = (m, ms) => { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', ms || 2600); };
 const go = (view, id = null) => { S = { ...S, view, id }; draw(true); };
@@ -231,7 +240,7 @@ document.addEventListener('click', e => {
   else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) await refresh(true); });
   else if (d.act === 'logout') run(async () => { await store.signOut(); S = { view: 'trades', filter: 'all', week: 0, id: null }; draw(true); });
 });
-document.addEventListener('change', e => { if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; run(async () => { try { await store.setMode(m); toast('Saved'); } catch (x) { D.mode = was; draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
+document.addEventListener('change', e => { if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
 document.addEventListener('input', e => { if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
 document.addEventListener('paste', e => { const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
 document.addEventListener('submit', e => {
