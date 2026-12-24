@@ -70,3 +70,7 @@ textarea{min-height:92px;resize:vertical}
 [hidden]{display:none!important}
 .peek:empty{display:none}.peek img{display:block;width:100%;border-radius:10px}
 .zoom{width:min(1100px,96vw);max-width:none;border:0;border-radius:14px;padding:12px;background:#fff;color:var(--navy)}.zoom::backdrop{background:rgba(11,20,38,.88)}.zoom img,.zoom svg{display:block;width:100%;max-height:74vh;object-fit:contain;background:var(--navy);border-radius:9px;margin-bottom:12px}
+.chartin{display:grid;gap:10px}.chartin .got{display:block;width:100%;max-height:340px;object-fit:contain;background:var(--navy);border-radius:10px}.chartin .link{justify-self:start}
+.file,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.file:focus-visible+label{outline:3px solid #648AFF;outline-offset:2px}.btn.line{cursor:pointer}
+.charts.one{grid-template-columns:1fr}
+.shot button{position:relative}.shot button img{position:absolute;inset:0}
