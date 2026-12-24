@@ -30,9 +30,20 @@ a:focus-visible{outline:3px solid #648AFF;outline-offset:3px;border-radius:6px}
 h1,h2,h3{text-wrap:balance}
 @media (max-width:389px){header nav{gap:4px 10px!important;font-size:15px!important}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}a{transition:none}}
+#intro{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0B1426;pointer-events:none;animation:intro-out .45s ease 1.25s forwards}
+#intro div{position:relative;width:200px;height:200px;display:grid;place-items:center}
+#intro div::before{content:"";position:absolute;inset:0;border-radius:50%;border:4px solid #1E2B47;border-top-color:#2855E8;border-right-color:#648AFF;animation:intro-spin .85s linear infinite}
+#intro img{width:128px;height:auto;animation:intro-in .5s ease-out}
+.seen #intro{display:none}
+@keyframes intro-spin{to{transform:rotate(360deg)}}
+@keyframes intro-in{from{opacity:0;transform:scale(.88)}}
+@keyframes intro-out{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}}
 </style>
+<script>try{if(sessionStorage.fxIntro)document.documentElement.className="seen";sessionStorage.fxIntro=1}catch(e){}</script>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><div><img src="assets/symbol-metallic.svg" width="346" height="246" alt=""></div></div>
 <div style="font-family: Lato, sans-serif; background: #0B1426; color: #F5F7FA; font-size: 18px; line-height: 1.55">
 
 <header style="max-width: 1160px; margin: 0 auto; padding: 16px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px">
