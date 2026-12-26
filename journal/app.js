@@ -326,10 +326,59 @@ const V = {
 
   plans: () => plansCard(),
 
+  statement() {
+    const a = acc() || D.accounts[0], from = new Date(); from.setMonth(from.getMonth() - 1);
+    return `<h1>Download statement</h1><p class="soft">Save your trades as a PDF. It opens on any phone or laptop, even without internet.</p>
+      <form id="fstate" style="display:grid;gap:24px" novalidate>
+      ${D.accounts.length > 1 ? `<div class="field"><label for="sa">Account</label><select id="sa">${D.accounts.map(x => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label for="sw">Trades</label><select id="sw">${Object.entries(PART).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="two" id="sdays" hidden><div class="field"><label for="sf">From</label><input id="sf" type="date" value="${day(from)}"></div><div class="field"><label for="st">To</label><input id="st" type="date" value="${day(new Date())}"></div></div>
+      <fieldset><legend style="margin-bottom:7px">Chart photos</legend><div class="pick"><label class="opt"><input type="radio" name="ph" checked>Without photos</label><label class="opt off"><input type="radio" name="ph" disabled>With photos<span class="soon">Coming soon</span></label></div></fieldset>
+      <p class="err" id="ferr" role="alert"></p>
+      <button class="btn wide" id="sgo"></button><button type="button" class="link" data-go="trades">Cancel</button></form>
+      <p class="soft">The file shows your name, email, results and notes. Think before you send it to someone.</p>`;
+  },
+
   name: () => `<h1>Change name</h1><p class="soft">This is the name shown in your journal. Your Google account does not change.</p>
     <form id="fname" style="display:grid;gap:24px" novalidate><div class="field"><label for="un">Your name</label><input id="un" type="text" maxlength="30" autocomplete="nickname" value="${esc(store.user.name)}"></div>
     <p class="err" id="ferr" role="alert"></p><button class="btn wide">Save</button><button type="button" class="link" data-go="trades">Cancel</button></form>`
 };
+
+// The statement: which trades go in, and the words and numbers for the PDF.
+const PART = { month: 'This month', three: 'Last 3 months', pick: 'Pick dates', n50: 'Last 50 trades', n100: 'Last 100 trades', all: 'All trades' };
+const stateAcc = () => accOf($('#sa')?.value) || acc() || D.accounts[0];
+function statePick() {
+  const w = $('#sw').value, mine = D.trades.filter(t => t.account === stateAcc().id).sort((x, y) => x.opened.localeCompare(y.opened));
+  if (w === 'all') return mine; if (w === 'n50') return mine.slice(-50); if (w === 'n100') return mine.slice(-100);
+  let [a, b] = w === 'pick' ? span('pick', $('#sf').value, $('#st').value) : span('month');
+  if (w === 'three') { a = new Date(); a.setHours(0, 0, 0, 0); const d = a.getDate(); a.setDate(1); a.setMonth(a.getMonth() - 3); a.setDate(Math.min(d, new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate())); }
+  return mine.filter(t => (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
+}
+function stateCount() { const n = statePick().length; $('#sdays').hidden = $('#sw').value !== 'pick'; $('#sgo').textContent = n ? `Download ${n} trade${n > 1 ? 's' : ''}` : 'No trades to download'; $('#sgo').disabled = !n; }
+const script = src => new Promise((ok, no) => { if ($(`script[src="${src}"]`)) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { e.remove(); no(new Error(src)); }; document.head.append(e); });
+async function statementFile() {
+  const a = stateAcc(), list = statePick(), c = a.currency, w = $('#sw').value, full = s => new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const done = list.filter(t => t.outcome), hasM = done.filter(t => t.money != null), hasR = done.filter(t => t.r != null), sum = (l, k) => l.reduce((s, t) => s + t[k], 0);
+  const k = hasM.length ? 'money' : 'r', base = k === 'money' ? hasM : hasR, fmt = n => k === 'money' ? money(n, c) : R(n), avg = l => l.length ? fmt(sum(l, k) / l.length) : 'None';
+  const split = done.filter(t => sign(t)), total = sum(hasM, 'money'), miss = n => n === 1 ? '1 finished trade has' : n + ' finished trades have';
+  const start = w === 'pick' && $('#sf').value ? $('#sf').value + 'T00:00' : list[0].opened, end = w === 'pick' && $('#st').value ? $('#st').value + 'T00:00' : list.at(-1).opened;
+  await Promise.all([script('jspdf-4.2.1.js'), script('statement.js?v=10')]);
+  const file = await makeStatement({
+    name: store.user.name, email: store.user.email, account: a.name, period: `${full(start)} to ${full(end)}`, made: full(new Date()), unit: `Result in ${CUR[c].trim()}`,
+    about: [MARKET[a.market], TYPE[a.type], a.broker].filter(Boolean).join(', ') + (a.capital ? '\nCapital ' + amount(a.capital, c) : ''),
+    tiles: [['Total result', hasM.length ? money(total, c) : 'Not added'], ['Total in R', hasR.length ? R(sum(hasR, 'r')) : 'Not added'], ['Win rate', split.length ? Math.round(split.filter(win).length / split.length * 100) + '%' : 'None'], ['Finished trades', done.length + (list.length > done.length ? ` (${list.length - done.length} open)` : '')],
+      ['Average win', avg(base.filter(win))], ['Average loss', avg(base.filter(t => sign(t) < 0))], ['Change on capital', hasM.length && a.capital ? `${total < 0 ? '−' : '+'}${Math.abs(total / a.capital * 100).toFixed(1)}%` : 'None'], ['Followed every rule', `${list.filter(t => !skipped(t)).length} of ${list.length}`]].map(([n, v]) => [n, String(v)]),
+    remarks: [hasM.length && hasM.length < done.length ? `${miss(done.length - hasM.length)} no money result and ${done.length - hasM.length === 1 ? 'is' : 'are'} not in the total.` : '', hasR.length && hasR.length < done.length ? `${miss(done.length - hasR.length)} no R result and ${done.length - hasR.length === 1 ? 'is' : 'are'} not in the total in R.` : ''].filter(Boolean),
+    rows: list.map(t => ({
+      date: full(t.opened), trade: `${t.symbol} ${side(t)}`, end: t.outcome ? OUT[t.outcome] : 'Still open', won: !!t.outcome && win(t), kept: `${t.rules.filter(r => r.followed).length} of ${t.rules.length}`,
+      money: t.outcome && t.money != null ? money(t.money, c).replace(CUR[c], '') : '', r: t.outcome && t.r != null ? R(t.r) : '', result: t.outcome ? results(t) || OUT[t.outcome] : 'Still open',
+      followed: t.rules.filter(r => r.followed).map(r => r.text), skipped: t.rules.filter(r => !r.followed).map(r => r.text), why: t.why, note: t.note,
+      links: [['Before', t.before], ['After', t.after]].filter(([, u]) => /^https:\/\//.test(u || ''))
+    }))
+  });
+  const safe = a.name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+  await store.saveFile(`FXPERTS-statement-${safe}-${day(new Date(start))}-to-${day(new Date(end))}.pdf`, file);
+}
 
 const about = x => [MARKET[x.market], TYPE[x.type], esc(x.broker), x.capital ? amount(x.capital, x.currency) : ''].filter(Boolean).join(', ');
 const pickOne = (h, q) => `<h1>${h}</h1><p>${q}</p><div style="display:grid;gap:12px">${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" data-stay="1"><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}</div>`;
@@ -385,7 +434,7 @@ function filterSheet() {
 const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#done').textContent = doneText(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
-const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
+const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button>${D.accounts.length ? '<button class="accrow" data-go="statement"><strong>Download statement</strong></button>' : ''}<button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
 
 function draw(focus) {
   const inn = !!store.user;
@@ -394,13 +443,14 @@ function draw(focus) {
     if (!D.accounts.length && S.view !== 'name') S.view = 'account';
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
-  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish', 'trade', 'name'].includes(v), first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
+  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish', 'trade', 'name', 'statement'].includes(v), first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
   document.body.className = inn ? '' : 'login';
   $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k || (v === 'trade' && k === 'trades') ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
   app.innerHTML = V[v]();
   watchPics();
+  if (v === 'statement') stateCount();
   if (v === 'add') left(); if (v === 'dash') graph();
   if (focus) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
@@ -456,6 +506,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const c = e.target;
+  if (['sa', 'sw', 'sf', 'st'].includes(c.id)) return stateCount();
   if (c.id === 'when') { S.when = c.value; if (S.when === 'pick' && !S.tfrom) { S.tfrom = day(new Date(scope().at(-1).opened)); S.tto = day(new Date()); } $('#days').hidden = S.when !== 'pick'; $('#tfrom').value = $('#tto').min = S.tfrom; $('#tto').value = $('#tfrom').max = S.tto; sifted(); return; }
   if (c.id === 'tfrom' || c.id === 'tto') { S[c.id] = c.value; $('#tfrom').max = S.tto; $('#tto').min = S.tfrom; sifted(); return; }
   if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); else $('#hint').innerHTML = HINT[m]; run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
@@ -467,6 +518,10 @@ document.addEventListener('submit', e => {
   const save = fn => { btn.disabled = true; run(fn).finally(() => btn.disabled = false); };
   if (f.id === 'frule') { const t = $('#nr').value.trim(); if (t) save(async () => { await store.addRule(t, S.acc); await refresh(); $('#nr').focus(); toast('Rule added'); }); }
   else if (f.dataset.editrule) { const t = $('#er').value.trim(); if (t) save(async () => { await store.editRule(f.dataset.editrule, t); S.id = null; await refresh(); toast('Rule saved'); }); }
+  else if (f.id === 'fstate') {
+    btn.disabled = true; btn.textContent = 'Making your PDF...'; err('');
+    statementFile().then(() => toast('Statement ready')).catch(e => { console.error(e); if ($('#ferr')) err(e.friendly || 'The PDF could not be made. Check your internet and try again.'); }).finally(() => { if (btn.isConnected) stateCount(); });
+  }
   else if (f.id === 'fname') {
     const name = $('#un').value.trim().replace(/\s+/g, ' '); if (!name) return err('Type a name.');
     save(async () => { await store.setName(name); go('trades'); toast('Name saved'); });

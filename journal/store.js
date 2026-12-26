@@ -30,6 +30,10 @@ const store = (() => {
     },
     async signIn() { ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })); },
     async signOut() { s.user = null; ok(await db.auth.signOut({ scope: 'local' })); },
+    async saveFile(name, blob) {
+      const a = document.createElement('a'), u = URL.createObjectURL(blob);
+      a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    },
     async setName(name) { s.user = person(ok(await db.auth.updateUser({ data: { journal_name: name } })).user); },
     async load() {
       const [accounts, rules, trades, prof] = await Promise.all([
