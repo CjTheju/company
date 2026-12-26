@@ -102,3 +102,14 @@ summary{cursor:pointer;color:var(--blue);font-weight:700;padding:10px 0}table{wi
 @media(max-width:379px){#tabs{padding:6px 4px}#tabs button{font-size:14px;padding:1px}}
 @media(min-width:700px){.tiles{grid-template-columns:repeat(3,1fr)}.sheet{margin:auto;border-radius:20px}}
 .chips.wrap{flex-wrap:wrap}.chips.wrap button{padding:8px 15px}
+
+.views{display:flex;background:var(--navy);border-radius:99px;padding:4px}.views button{display:grid;place-items:center;width:46px;height:44px;border:0;border-radius:99px;background:none;color:var(--silver)}.views button[aria-pressed=true]{background:var(--blue);color:#fff}
+.trades{display:grid;gap:18px}.trades.list{gap:8px}.trades.list li{padding:0}.trades.list li::before{content:none}.trades.grid{grid-template-columns:1fr 1fr;gap:10px}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:11px 16px;border:0;border-radius:12px;background:#fff;text-align:left}
+.trow>span{display:grid}.trow .end{flex:none;text-align:right}.trow b,.tile b{overflow-wrap:anywhere}.trow .soft,.tile .soft{font-size:15px}
+.won{color:var(--blue)}.open{justify-self:start;background:#E6EBF3;border-radius:99px;padding:3px 12px;font-size:15px}
+.tile{display:flex;flex-direction:column;width:100%;height:100%;padding:0;border:0;border-radius:12px;background:#fff;overflow:hidden;text-align:left}
+.thumb{position:relative;flex:none;display:block;width:100%;aspect-ratio:22/15;background:var(--navy)}.thumb img,.thumb svg{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}.thumb>span{display:grid;place-items:center;height:100%;background:#E6EBF3;color:var(--soft);font-size:15px}
+.cap{display:grid;padding:10px 12px 12px;width:100%}
+.bigshot{display:grid;gap:10px}.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sides button{min-height:44px;border:0;border-radius:10px;background:#E6EBF3;font-weight:700}.sides button[aria-pressed=true]{background:var(--navy);color:#fff}
+@media(min-width:700px){.trades.grid{grid-template-columns:repeat(3,1fr);gap:14px}}

@@ -47,7 +47,7 @@ function peek(i) {
   else if (p) e.textContent = 'Chart link found. The picture shows on the live website.';
   else if (u) e.textContent = okUrl(u) ? 'This link will show as a button. Use a TradingView snapshot link to see the picture here.' : '';
 }
-function shot(url, label, t) {
+function shot(url, caption, t, label = caption) {
   let box;
   if (!url) box = '<span>Not added yet</span>';
   else if (url === 'sample') box = `<button data-zoom="sample" data-label="${label}" data-dir="${t.direction}" aria-label="Enlarge ${label.toLowerCase()} chart">${sample(label === 'After', t.direction)}</button>`;
@@ -57,14 +57,42 @@ function shot(url, label, t) {
       ? `<button data-zoom="${esc(url)}" data-label="${label}" aria-label="Enlarge ${label.toLowerCase()} chart"><img src="${esc(p)}" alt="${label} chart" loading="lazy" data-pic></button>`
       : isPhoto(url) ? '<span>Photo did not load</span>' : openLink(url);
   }
-  return `<div class="shot">${box}${label}</div>`;
+  return `<div class="shot">${box}${caption}</div>`;
 }
 
 const notes = t => t.why || t.note ? `<dl class="notes">${t.why ? `<dt>Before entry</dt><dd>${esc(t.why)}</dd>` : ''}${t.note ? `<dt>After exit</dt><dd>${esc(t.note)}</dd>` : ''}</dl>` : '';
-const card = t => `<li class="card">
+// How the trade list looks. The choice stays on this phone or computer.
+const LAYOUT = {
+  list: ['List', '<path d="M3 5h18M3 12h18M3 19h18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'],
+  grid: ['Small grid', '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" fill="currentColor"/>'],
+  large: ['Large cards', '<path d="M3 3h18v12H3zM3 18h18v3H3z" fill="currentColor"/>']
+};
+let layout = 'large', back = null;
+try { const x = localStorage.getItem('fx-layout'); if (Object.hasOwn(LAYOUT, x)) layout = x; } catch { }
+const side = t => t.direction === 'long' ? 'buy' : 'sell';
+const inAcc = t => all() ? `<span class="soft">${esc(accOf(t.account).name)}</span>` : '';
+// The short result: money first, then R, then only win or loss.
+const score = t => !t.outcome ? '<strong class="open">Open</strong>'
+  : `<strong class="${win(t) ? 'won' : ''}">${t.money != null ? money(t.money, accOf(t.account).currency) : t.r != null ? R(t.r) : sign(t) > 0 ? 'Win' : sign(t) < 0 ? 'Loss' : 'Even'}</strong>`;
+const second = t => t.outcome && t.money != null && t.r != null ? `<span class="soft">${R(t.r)}</span>` : '';
+const hasPic = u => u === 'sample' || (!!pic(u) && !store.preview);
+const listRow = t => `<li><button class="trow" data-go="trade" data-id="${t.id}"><span><b>${esc(t.symbol)} ${side(t)}</b><span class="soft">${date(t.opened)}${t.outcome ? ', ' + OUT[t.outcome].toLowerCase() : ''}</span>${inAcc(t)}</span><span class="end">${score(t)}${second(t)}</span></button></li>`;
+const gridTile = t => {
+  const u = [t.after, t.before].find(hasPic);
+  return `<li><button class="tile" data-go="trade" data-id="${t.id}"><span class="thumb" aria-hidden="true">${!u ? '<span>No photo</span>' : u === 'sample' ? sample(u === t.after, t.direction) : `<img src="${esc(pic(u))}" alt="" loading="lazy" data-thumb>`}</span><span class="cap"><b>${esc(t.symbol)} ${side(t)}</b>${score(t)}<span class="soft">${date(t.opened)}</span>${inAcc(t)}</span></button></li>`;
+};
+// One big chart. When a trade has two, buttons under it switch between them.
+function bigShot(t) {
+  const have = [['before', 'Before'], ['after', 'After']].filter(([k]) => t[k]);
+  if (!have.length) return '';
+  return `<div class="bigshot">${have.map(([k, l], i) => `<div data-side="${k}" ${i < have.length - 1 ? 'hidden' : ''}>${shot(t[k], have.length > 1 ? '' : l, t, l)}</div>`).join('')}
+    ${have.length > 1 ? `<div class="sides" role="group" aria-label="Chart">${have.map(([k, l], i) => `<button data-show="${k}" aria-pressed="${i === have.length - 1}">${l}</button>`).join('')}</div>` : ''}</div>`;
+}
+
+const card = (t, big) => `<li class="card">
   <div class="row"><h2>${esc(t.symbol)} ${t.direction === 'long' ? 'buy' : 'sell'}</h2><span class="soft">${date(t.opened)}</span></div>
   ${all() ? `<p class="soft" style="margin-top:-10px">${esc(accOf(t.account).name)}</p>` : ''}
-  <div class="charts ${D.mode === 'after' && !t.before ? 'one' : ''}">${D.mode === 'after' && !t.before ? '' : shot(t.before, 'Before', t)}${shot(t.after, 'After', t)}</div>
+  ${big ? bigShot(t) : `<div class="charts ${D.mode === 'after' && !t.before ? 'one' : ''}">${D.mode === 'after' && !t.before ? '' : shot(t.before, 'Before', t)}${shot(t.after, 'After', t)}</div>`}
   <ul class="ticks">${t.rules.map(r => `<li>${mark(r.followed)}<span>${esc(r.text)}</span></li>`).join('')}</ul>
   ${notes(t)}
   ${t.outcome
@@ -158,10 +186,16 @@ const V = {
   trades() {
     const f = { all: () => 1, open: t => !t.outcome, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
     const mine = scope(), list = mine.filter(f[S.filter]);
-    return `<div class="row"><h1>My trades</h1></div>
+    return `<div class="row"><h1>My trades</h1>${mine.length ? `<div class="views" role="group" aria-label="View">${Object.entries(LAYOUT).map(([k, [l, i]]) => `<button data-layout="${k}" aria-pressed="${layout === k}" aria-label="${l}" title="${l}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${i}</svg></button>`).join('')}</div>` : ''}</div>
       <div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['wins', 'Wins'], ['losses', 'Losses'], ['panic', 'Panic exits']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
-      ${list.length ? `<ul style="display:grid;gap:18px">${list.map(card).join('')}</ul>`
+      ${list.length ? `<ul class="trades ${layout}">${list.map(t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true)).join('')}</ul>`
         : `<div class="card"><p>${mine.length ? 'No trades here yet.' : 'Save your first trade. It takes less than a minute.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`}`;
+  },
+
+  // One trade on its own page, opened from the list or the small grid.
+  trade() {
+    const t = D.trades.find(x => x.id === S.id); if (!t) { S.view = 'trades'; return V.trades(); }
+    return `<button class="link" data-back style="justify-self:start">Back to my trades</button><h1 class="sr">Trade</h1><ul>${card(t)}</ul>`;
   },
 
   add() {
@@ -311,13 +345,14 @@ function draw(focus) {
     if (!D.accounts.length) S.view = 'account';
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
-  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish'].includes(v), first = inn ? store.user.name.trim().split(/\s+/)[0] : '';
+  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish', 'trade'].includes(v), first = inn ? store.user.name.trim().split(/\s+/)[0] : '';
   document.body.className = inn ? '' : 'login';
   $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc(first[0]) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
-  $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
+  $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k || (v === 'trade' && k === 'trades') ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
   app.innerHTML = V[v]();
   app.querySelectorAll('[data-pic]').forEach(i => i.onerror = () => { const b = i.parentNode; b.outerHTML = isPhoto(b.dataset.zoom) ? '<span>Photo did not load</span>' : openLink(b.dataset.zoom); });
+  app.querySelectorAll('[data-thumb]').forEach(i => i.onerror = () => i.outerHTML = '<span>No photo</span>');
   if (v === 'add') left(); if (v === 'dash') graph();
   if (focus) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
@@ -343,7 +378,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.zoom) zoom(b);
   else if (d.unphoto) { C[d.unphoto] = {}; redraw(d.unphoto); $('#' + d.unphoto + 'f').focus(); }
-  else if (d.go) go(d.go, d.id);
+  else if (d.layout) { layout = d.layout; try { localStorage.setItem('fx-layout', layout); } catch { } draw(); $(`[data-layout=${layout}]`).focus({ preventScroll: true }); }
+  else if (d.show) { const x = b.closest('.bigshot'); x.querySelectorAll('[data-side]').forEach(i => i.hidden = i.dataset.side !== d.show); x.querySelectorAll('[data-show]').forEach(i => i.setAttribute('aria-pressed', i === b)); }
+  else if ('back' in d) { S.view = 'trades'; S.id = null; draw(); if (back) { scrollTo(0, back.y); $(`[data-go=trade][data-id="${back.id}"]`)?.focus({ preventScroll: true }); } }
+  else if (d.go) { if (d.go === 'trade') back = { y: scrollY, id: d.id }; go(d.go, d.id); }
   else if (d.filter) { S.filter = d.filter; draw(); $(`[data-filter=${d.filter}]`).focus(); }
   else if (d.acc) { S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
   else if (d.range) { if (d.range === 'pick' && !S.from) { const [x] = span(), y = x || new Date(D.trades.at(-1)?.opened || Date.now()); S.from = day(y); S.to = day(new Date()); } S.range = d.range; draw(); $(`[data-range=${d.range}]`).focus(); }
@@ -360,7 +398,7 @@ document.addEventListener('click', e => {
   else if (d.rmrule) run(async () => { await store.removeRule(d.rmrule); S.id = null; await refresh(); toast('Rule removed'); });
   else if (d.del) {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete for good'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 4000); }
-    else run(async () => { const t = D.trades.find(x => x.id === d.del), ph = [t?.before, t?.after].filter(isPhoto); await store.deleteTrade(d.del); if (ph.length) await store.dropPhotos(ph).catch(() => {}); await refresh(); toast('Trade deleted'); });
+    else run(async () => { const t = D.trades.find(x => x.id === d.del), ph = [t?.before, t?.after].filter(isPhoto); await store.deleteTrade(d.del); if (S.view === 'trade') { S.view = 'trades'; S.id = null; } if (ph.length) await store.dropPhotos(ph).catch(() => {}); await refresh(); toast('Trade deleted'); });
   }
   else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) await refresh(true); });
   else if (d.act === 'logout') run(async () => { await store.signOut(); S = { ...FRESH }; D = { accounts: [], rules: [], trades: [], mode: 'both' }; draw(true); });
@@ -390,7 +428,7 @@ document.addEventListener('submit', e => {
   } else if (f.id === 'ffin') {
     const end = readEnd(f); if (typeof end === 'string') return err(end);
     const old = D.trades.find(t => t.id === S.id); if (!end.after && old.after === 'sample') end.after = 'sample';
-    end.before = befOpen(old) ? chartVal('bef') : old.before; if (!okUrl(end.before)) return err('The before link does not look right. It should start with https://');
+    end.before = befOpen(old) ? chartVal('bef') : old.before; if (!end.before && old.before === 'sample') end.before = 'sample'; if (end.before !== old.before && !okUrl(end.before)) return err('The before link does not look right. It should start with https://');
     save(async () => { const v = { ...end, why: $('#why').value.trim() }; await withPhotos(v, x => store.finishTrade(S.id, x)); const gone = [old.before, old.after].filter(u => isPhoto(u) && u !== v.before && u !== v.after); if (gone.length) await store.dropPhotos(gone).catch(() => {}); S.view = 'trades'; await refresh(true); toast('Trade saved'); });
   }
 });
