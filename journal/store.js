@@ -6,6 +6,14 @@ const store = (() => {
   const urls = new Map(), box = db.storage.from('charts');
   // Only the parts of the Google profile that the page needs.
   const person = u => u && { id: u.id, email: u.email || '', name: (u.user_metadata?.full_name || u.user_metadata?.name || '').trim() || (u.email || 'Trader').split('@')[0] };
+  // The database sends at most 1,000 trades at a time, so ask again until all of them are here.
+  async function everyTrade() {
+    const list = [];
+    for (;;) {
+      const part = ok(await db.from('trades').select('*,trade_rules(rule_text,followed)').order('opened_at', { ascending: false }).order('id').range(list.length, list.length + 999));
+      list.push(...part); if (part.length < 1000) return list;
+    }
+  }
   const s = {
     user: null,
     photoLimit: 50, accountLimit: 2,
@@ -25,7 +33,7 @@ const store = (() => {
       const [accounts, rules, trades, prof] = await Promise.all([
         db.from('accounts').select('id,name,market,type,broker,currency,capital').order('created_at').then(ok),
         db.from('rules').select('id,rule_text,account_id').eq('is_active', true).order('position').order('created_at').then(ok),
-        db.from('trades').select('*,trade_rules(rule_text,followed)').order('opened_at', { ascending: false }).limit(1000).then(ok),
+        everyTrade(),
         db.from('profiles').select('chart_mode').maybeSingle().then(ok)
       ]);
       // Rules and trades saved before accounts existed move into the first account.

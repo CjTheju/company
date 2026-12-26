@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const OUT = { hit_target: 'Hit target', hit_stop: 'Hit stop', panic_profit: 'Panic exit in profit', panic_loss: 'Panic exit in loss', moved_stop: 'Moved my stop' };
-const FRESH = { view: 'trades', filter: 'all', id: null, acc: null, range: 'month', from: '', to: '', unit: 'money', q: '', when: 'any', tfrom: '', tto: '' };
+const FRESH = { view: 'trades', filter: 'all', id: null, acc: null, range: 'month', from: '', to: '', unit: 'money', n: 50, q: '', when: 'any', tfrom: '', tto: '' };
 let S = { ...FRESH }, D = { accounts: [], rules: [], trades: [], mode: 'both' }, C = {};
 const MARKET = { fx: 'Gold and forex', in: 'Indian market', crypto: 'Crypto', other: 'Other' };
 const TYPE = { own: 'My own money', funded: 'Funded account', demo: 'Demo' };
@@ -18,7 +18,7 @@ const win = t => sign(t) > 0;
 const skipped = t => t.rules.some(r => !r.followed);
 const R = n => { n = Math.round(n * 100) / 100; return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + 'R'; };
 const results = t => [t.money != null ? money(t.money, accOf(t.account).currency) : '', t.r != null ? R(t.r) : ''].filter(Boolean).join(', ');
-const date = s => new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const date = s => { const d = new Date(s); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
 const mark = ok => ok
   ? '<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Followed"><rect width="24" height="24" rx="6" fill="#2855E8"/><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6"/></svg>'
   : '<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="Skipped"><rect x="1" y="1" width="22" height="22" rx="5" fill="#fff" stroke="#0B1426" stroke-width="2"/><path d="M7 12h10" stroke="#0B1426" stroke-width="2.6"/></svg>';
@@ -185,10 +185,21 @@ function matches() {
   const mine = scope(), q = plain(S.q), [a, b] = span(S.when, S.tfrom, S.tto);
   return mine.filter(t => f[S.filter](t) && plain(t.symbol).includes(q) && (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
 }
+const item = t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true);
+// Long lists open 50 trades at a time, so the page stays quick.
+const more = all => {
+  const rest = all - S.n; if (rest <= 0) return '';
+  return `<p class="soft">Showing ${S.n} of ${all} trades</p><div>${(rest <= 50 ? [rest] : rest <= 100 ? [50, rest] : [50, 100]).map(k => `<button class="btn line" data-more="${k}">Show ${k === rest ? (k === 1 ? 'the last one' : `the last ${k}`) : k + ' more'}</button>`).join('')}</div>`;
+};
+function showMore(k) {
+  const list = matches(), ul = $('.trades'), from = S.n; S.n += k;
+  ul.insertAdjacentHTML('beforeend', list.slice(from, S.n).map(item).join('')); $('#more').innerHTML = more(list.length); watchPics();
+  ul.children[from]?.querySelector('button')?.focus({ preventScroll: true });
+}
 function found() {
   const mine = scope(), list = matches();
   const count = searching() ? `<div class="row now"><p class="soft"><strong>${esc(chosen())}</strong> ${list.length} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear</button></div>` : '';
-  return count + (list.length ? `<ul class="trades ${layout}">${list.map(t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true)).join('')}</ul>`
+  return count + (list.length ? `<ul class="trades ${layout}">${list.slice(0, S.n).map(item).join('')}</ul><div id="more">${more(list.length)}</div>`
     : `<div class="card"><p>${!mine.length ? 'Save your first trade. It takes less than a minute.' : searching() ? 'No trades match. Try another pair or date.' : 'No trades here yet.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`);
 }
 // A photo that cannot load turns into a short message.
@@ -367,7 +378,7 @@ function filterSheet() {
   d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q') { e.preventDefault(); d.close(); } });
   d.addEventListener('close', () => { if (S.view === 'trades') { draw(); $('[data-act=filter]')?.focus({ preventScroll: true }); } });
 }
-const sifted = () => { $('#found').innerHTML = found(); watchPics(); $('#showN').textContent = showN(); };
+const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#showN').textContent = showN(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
 const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
@@ -415,9 +426,10 @@ document.addEventListener('click', e => {
   else if (d.show) { const x = b.closest('.bigshot'); x.querySelectorAll('[data-side]').forEach(i => i.hidden = i.dataset.side !== d.show); x.querySelectorAll('[data-show]').forEach(i => i.setAttribute('aria-pressed', i === b)); }
   else if ('back' in d) { S.view = 'trades'; S.id = null; draw(); if (back) { scrollTo(0, back.y); $(`[data-go=trade][data-id="${back.id}"]`)?.focus({ preventScroll: true }); } }
   else if (d.go) { if (d.go === 'trade') back = { y: scrollY, id: d.id }; go(d.go, d.id); }
-  else if (d.filter) { S.filter = d.filter; draw(); $(`[data-filter=${d.filter}]`).focus(); }
-  else if ('clear' in d) { S.q = ''; S.when = 'any'; draw(); $('[data-act=filter]').focus({ preventScroll: true }); }
-  else if (d.acc) { if (d.acc !== S.acc) { S.q = ''; S.when = 'any'; } S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
+  else if (d.filter) { S.filter = d.filter; S.n = 50; draw(); $(`[data-filter=${d.filter}]`).focus(); }
+  else if (d.more) showMore(+d.more);
+  else if ('clear' in d) { S.q = ''; S.when = 'any'; S.n = 50; draw(); $('[data-act=filter]').focus({ preventScroll: true }); }
+  else if (d.acc) { if (d.acc !== S.acc) { S.q = ''; S.when = 'any'; S.n = 50; } S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
   else if (d.range) { if (d.range === 'pick' && !S.from) { const [x] = span(S.range), y = x || new Date(D.trades.at(-1)?.opened || Date.now()); S.from = day(y); S.to = day(new Date()); } S.range = d.range; draw(); $(`[data-range=${d.range}]`).focus(); }
   else if (d.unit) { S.unit = d.unit; draw(); $(`[data-unit=${d.unit}]`).focus(); }
   else if ('notes' in d) { S.notes = 1; draw(); }
@@ -463,7 +475,7 @@ document.addEventListener('submit', e => {
     if (!okUrl(before)) return err('That chart link does not look right. It should start with https://');
     const rules = ruleList().map((r, i) => ({ id: r.id, text: r.text, followed: f.querySelector(`[name=rule][value="${i}"]`).checked }));
     const end = f.ended.value ? readEnd(f) : {}; if (typeof end === 'string') return err(end);
-    save(async () => { await withPhotos({ account: S.acc, symbol, direction: f.dir.value, before, rules, why: $('#why').value.trim(), ...end }, v => store.addTrade(v)); S.filter = 'all'; S.q = ''; S.when = 'any'; S.view = 'trades'; await refresh(true); toast('Trade saved'); });
+    save(async () => { await withPhotos({ account: S.acc, symbol, direction: f.dir.value, before, rules, why: $('#why').value.trim(), ...end }, v => store.addTrade(v)); S.filter = 'all'; S.q = ''; S.when = 'any'; S.n = 50; S.view = 'trades'; await refresh(true); toast('Trade saved'); });
   } else if (f.id === 'ffin') {
     const end = readEnd(f); if (typeof end === 'string') return err(end);
     const old = D.trades.find(t => t.id === S.id); if (!end.after && old.after === 'sample') end.after = 'sample';
