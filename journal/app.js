@@ -436,6 +436,16 @@ const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
 const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button>${D.accounts.length ? '<button class="accrow" data-go="statement"><strong>Download statement</strong></button>' : ''}<button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
 
+// The bottom menu stays on the page between screens, so the blue pill can slide.
+const TABS = [['trades', 'Trades', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['add', 'Add', 'M12 5v14M5 12h14'], ['dash', 'Dashboard', 'M5 20v-8M12 20V4M19 20v-6'], ['rules', 'Rules', 'M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M4 19.5h16']];
+function tabs(v) {
+  const e = $('#tabs'); if (!v) { e.innerHTML = ''; return; }
+  if (!e.firstChild) e.innerHTML = '<i aria-hidden="true"></i>' + TABS.map(([k, l, d]) => `<button data-go="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${l}</button>`).join('');
+  const at = TABS.findIndex(([k]) => k === (v === 'trade' || v === 'finish' ? 'trades' : v));
+  e.classList.toggle('none', at < 0); if (at >= 0) e.style.setProperty('--at', at);
+  e.querySelectorAll('button').forEach((b, i) => i === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+}
+
 function draw(focus) {
   const inn = !!store.user;
   if (inn) {
@@ -447,7 +457,7 @@ function draw(focus) {
   document.body.className = inn ? '' : 'login';
   $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
-  $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k || (v === 'trade' && k === 'trades') ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
+  tabs(inn && D.accounts.length ? v : '');
   app.innerHTML = V[v]();
   watchPics();
   if (v === 'statement') stateCount();
