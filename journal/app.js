@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const OUT = { hit_target: 'Hit target', hit_stop: 'Hit stop', panic_profit: 'Panic exit in profit', panic_loss: 'Panic exit in loss', moved_stop: 'Moved my stop' };
-const FRESH = { view: 'trades', filter: 'all', id: null, acc: null, range: 'month', from: '', to: '', unit: 'money' };
+const FRESH = { view: 'trades', filter: 'all', id: null, acc: null, range: 'month', from: '', to: '', unit: 'money', q: '', when: 'any', tfrom: '', tto: '' };
 let S = { ...FRESH }, D = { accounts: [], rules: [], trades: [], mode: 'both' }, C = {};
 const MARKET = { fx: 'Gold and forex', in: 'Indian market', crypto: 'Crypto', other: 'Other' };
 const TYPE = { own: 'My own money', funded: 'Funded account', demo: 'Demo' };
@@ -175,6 +175,23 @@ const plansCard = () => {
     <section class="card"><div class="row"><h2>Paid</h2><strong class="soon">Coming soon</strong></div><ul class="list"><li>AI help to write your strategy as clear rules</li><li>More accounts and many more chart photos</li><li>Monthly reports on the rules you skip</li></ul></section>`;
 };
 
+// The trades that match the pair, the dates and the chosen result.
+const plain = x => x.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
+const searching = () => !!S.q.trim() || S.when !== 'any';
+function found() {
+  const f = { all: () => 1, open: t => !t.outcome, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
+  const mine = scope(), q = plain(S.q), [a, b] = span(S.when, S.tfrom, S.tto);
+  const list = mine.filter(t => f[S.filter](t) && plain(t.symbol).includes(q) && (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
+  const count = searching() ? `<div class="row"><p class="soft" role="status">${list.length} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear search</button></div>` : '';
+  return count + (list.length ? `<ul class="trades ${layout}">${list.map(t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true)).join('')}</ul>`
+    : `<div class="card"><p>${!mine.length ? 'Save your first trade. It takes less than a minute.' : searching() ? 'No trades match. Try another pair or date.' : 'No trades here yet.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`);
+}
+// A photo that cannot load turns into a short message.
+function watchPics() {
+  app.querySelectorAll('[data-pic]').forEach(i => i.onerror = () => { const b = i.parentNode; b.outerHTML = isPhoto(b.dataset.zoom) ? '<span>Photo did not load</span>' : openLink(b.dataset.zoom); });
+  app.querySelectorAll('[data-thumb]').forEach(i => i.onerror = () => i.outerHTML = '<span>No photo</span>');
+}
+
 const V = {
   login: () => `<img src="assets/symbol-metallic.svg" width="346" height="246" alt="" style="width:170px;height:auto;margin-left:-6px">
     <h1>Your trades. Your rules.</h1>
@@ -184,12 +201,13 @@ const V = {
     <p class="soft" style="font-size:16px">Other users cannot see your trades. By continuing you confirm that you are 18 or over and agree to our <a href="../Terms.html">Terms</a> and <a href="../Privacy.html">Privacy Policy</a>.</p>`,
 
   trades() {
-    const f = { all: () => 1, open: t => !t.outcome, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
-    const mine = scope(), list = mine.filter(f[S.filter]);
+    const mine = scope(), pairs = [...new Set(mine.map(t => t.symbol))].sort();
     return `<div class="row"><h1>My trades</h1>${mine.length ? `<div class="views" role="group" aria-label="View">${Object.entries(LAYOUT).map(([k, [l, i]]) => `<button data-layout="${k}" aria-pressed="${layout === k}" aria-label="${l}" title="${l}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${i}</svg></button>`).join('')}</div>` : ''}</div>
+      ${mine.length ? `<div class="find" role="search"><div class="two"><div class="field"><label for="q">Pair</label><input id="q" type="text" maxlength="20" list="pairs" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="Search" value="${esc(S.q)}"><datalist id="pairs">${pairs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+        <div class="field"><label for="when">Date</label><select id="when">${Object.entries({ any: 'Any date', week: 'This week', month: 'This month', pick: 'Pick dates' }).map(([k, l]) => `<option value="${k}" ${S.when === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+        ${S.when === 'pick' ? `<div class="two"><div class="field"><label for="tfrom">From</label><input id="tfrom" type="date" value="${S.tfrom}" max="${S.tto}"></div><div class="field"><label for="tto">To</label><input id="tto" type="date" value="${S.tto}" min="${S.tfrom}"></div></div>` : ''}</div>` : ''}
       <div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['wins', 'Wins'], ['losses', 'Losses'], ['panic', 'Panic exits']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
-      ${list.length ? `<ul class="trades ${layout}">${list.map(t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true)).join('')}</ul>`
-        : `<div class="card"><p>${mine.length ? 'No trades here yet.' : 'Save your first trade. It takes less than a minute.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`}`;
+      <div id="found">${found()}</div>`;
   },
 
   // One trade on its own page, opened from the list or the small grid.
@@ -239,7 +257,7 @@ const V = {
   },
 
   dash() {
-    const [a, b] = span(), done = scope().filter(t => t.outcome && (!a || new Date(t.closed) >= a) && (!b || new Date(t.closed) < b)).sort((x, y) => x.closed.localeCompare(y.closed));
+    const [a, b] = span(S.range, S.from, S.to), done = scope().filter(t => t.outcome && (!a || new Date(t.closed) >= a) && (!b || new Date(t.closed) < b)).sort((x, y) => x.closed.localeCompare(y.closed));
     const c = acc()?.currency, hasM = !all() && done.some(t => t.money != null), hasR = done.some(t => t.r != null);
     const unit = hasM && (S.unit === 'money' || !hasR) ? 'money' : hasR ? 'r' : null, val = t => unit === 'money' ? t.money : t.r, fmt = n => unit === 'money' ? money(n, c) : R(n);
     const cnt = unit ? done.filter(t => val(t) != null) : [], sum = l => l.reduce((s, t) => s + (val(t) ?? 0), 0), avg = l => { if (!l.length) return 'None'; const x = sum(l) / l.length; return fmt(Math.abs(x) >= 100 ? Math.round(x) : x); };
@@ -299,11 +317,11 @@ const V = {
 const about = x => [MARKET[x.market], TYPE[x.type], esc(x.broker), x.capital ? amount(x.capital, x.currency) : ''].filter(Boolean).join(', ');
 const pickOne = (h, q) => `<h1>${h}</h1><p>${q}</p><div style="display:grid;gap:12px">${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" data-stay="1"><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}</div>`;
 const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function span() {
+function span(range, from, to) {
   const d = new Date(); d.setHours(0, 0, 0, 0);
-  if (S.range === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return [d]; }
-  if (S.range === 'month') { d.setDate(1); return [d]; }
-  if (S.range === 'pick') { const e = S.to ? new Date(S.to + 'T00:00') : null; if (e) e.setDate(e.getDate() + 1); return [S.from ? new Date(S.from + 'T00:00') : null, e]; }
+  if (range === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return [d]; }
+  if (range === 'month') { d.setDate(1); return [d]; }
+  if (range === 'pick') { const e = to ? new Date(to + 'T00:00') : null; if (e) e.setDate(e.getDate() + 1); return [from ? new Date(from + 'T00:00') : null, e]; }
   return [];
 }
 // The growth line: running total after each finished trade.
@@ -351,8 +369,7 @@ function draw(focus) {
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k || (v === 'trade' && k === 'trades') ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
   app.innerHTML = V[v]();
-  app.querySelectorAll('[data-pic]').forEach(i => i.onerror = () => { const b = i.parentNode; b.outerHTML = isPhoto(b.dataset.zoom) ? '<span>Photo did not load</span>' : openLink(b.dataset.zoom); });
-  app.querySelectorAll('[data-thumb]').forEach(i => i.onerror = () => i.outerHTML = '<span>No photo</span>');
+  watchPics();
   if (v === 'add') left(); if (v === 'dash') graph();
   if (focus) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
@@ -383,8 +400,9 @@ document.addEventListener('click', e => {
   else if ('back' in d) { S.view = 'trades'; S.id = null; draw(); if (back) { scrollTo(0, back.y); $(`[data-go=trade][data-id="${back.id}"]`)?.focus({ preventScroll: true }); } }
   else if (d.go) { if (d.go === 'trade') back = { y: scrollY, id: d.id }; go(d.go, d.id); }
   else if (d.filter) { S.filter = d.filter; draw(); $(`[data-filter=${d.filter}]`).focus(); }
-  else if (d.acc) { S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
-  else if (d.range) { if (d.range === 'pick' && !S.from) { const [x] = span(), y = x || new Date(D.trades.at(-1)?.opened || Date.now()); S.from = day(y); S.to = day(new Date()); } S.range = d.range; draw(); $(`[data-range=${d.range}]`).focus(); }
+  else if ('clear' in d) { S.q = ''; S.when = 'any'; draw(); $('#q').focus({ preventScroll: true }); }
+  else if (d.acc) { if (d.acc !== S.acc) { S.q = ''; S.when = 'any'; } S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
+  else if (d.range) { if (d.range === 'pick' && !S.from) { const [x] = span(S.range), y = x || new Date(D.trades.at(-1)?.opened || Date.now()); S.from = day(y); S.to = day(new Date()); } S.range = d.range; draw(); $(`[data-range=${d.range}]`).focus(); }
   else if (d.unit) { S.unit = d.unit; draw(); $(`[data-unit=${d.unit}]`).focus(); }
   else if ('notes' in d) { S.notes = 1; draw(); }
   else if (d.copy) run(async () => { for (const x of D.rules.filter(x => x.account === d.copy)) await store.addRule(x.text, S.acc); await refresh(); toast('Rules copied'); });
@@ -403,8 +421,12 @@ document.addEventListener('click', e => {
   else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) await refresh(true); });
   else if (d.act === 'logout') run(async () => { await store.signOut(); S = { ...FRESH }; D = { accounts: [], rules: [], trades: [], mode: 'both' }; draw(true); });
 });
-document.addEventListener('change', e => { if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); else $('#hint').innerHTML = HINT[m]; run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
-document.addEventListener('input', e => { if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
+document.addEventListener('change', e => {
+  const c = e.target;
+  if (c.id === 'when') { S.when = c.value; if (S.when === 'pick' && !S.tfrom) { S.tfrom = day(new Date(scope().at(-1).opened)); S.tto = day(new Date()); } draw(); $('#when').focus({ preventScroll: true }); return; }
+  if (c.id === 'tfrom' || c.id === 'tto') { S[c.id] = c.value; $('#tfrom').max = S.tto; $('#tto').min = S.tfrom; $('#found').innerHTML = found(); watchPics(); return; }
+  if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); else $('#hint').innerHTML = HINT[m]; run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; $('#found').innerHTML = found(); watchPics(); } if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
 document.addEventListener('paste', e => { const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button.btn:not([type=button])'), err = m => { $('#ferr').textContent = m; };
@@ -424,7 +446,7 @@ document.addEventListener('submit', e => {
     if (!okUrl(before)) return err('That chart link does not look right. It should start with https://');
     const rules = ruleList().map((r, i) => ({ id: r.id, text: r.text, followed: f.querySelector(`[name=rule][value="${i}"]`).checked }));
     const end = f.ended.value ? readEnd(f) : {}; if (typeof end === 'string') return err(end);
-    save(async () => { await withPhotos({ account: S.acc, symbol, direction: f.dir.value, before, rules, why: $('#why').value.trim(), ...end }, v => store.addTrade(v)); S.filter = 'all'; S.view = 'trades'; await refresh(true); toast('Trade saved'); });
+    save(async () => { await withPhotos({ account: S.acc, symbol, direction: f.dir.value, before, rules, why: $('#why').value.trim(), ...end }, v => store.addTrade(v)); S.filter = 'all'; S.q = ''; S.when = 'any'; S.view = 'trades'; await refresh(true); toast('Trade saved'); });
   } else if (f.id === 'ffin') {
     const end = readEnd(f); if (typeof end === 'string') return err(end);
     const old = D.trades.find(t => t.id === S.id); if (!end.after && old.after === 'sample') end.after = 'sample';
