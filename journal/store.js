@@ -5,7 +5,8 @@ const store = (() => {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const urls = new Map(), box = db.storage.from('charts');
   // Only the parts of the Google profile that the page needs.
-  const person = u => u && { id: u.id, email: u.email || '', name: (u.user_metadata?.full_name || u.user_metadata?.name || '').trim() || (u.email || 'Trader').split('@')[0] };
+  // A name chosen in the journal has its own field, because each Google login writes the Google name again.
+  const person = u => u && { id: u.id, email: u.email || '', chosen: !!u.user_metadata?.journal_name, name: (u.user_metadata?.journal_name || u.user_metadata?.full_name || u.user_metadata?.name || '').trim() || (u.email || 'Trader').split('@')[0] };
   // The database sends at most 1,000 trades at a time, so ask again until all of them are here.
   async function everyTrade() {
     const list = [];
@@ -29,6 +30,7 @@ const store = (() => {
     },
     async signIn() { ok(await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })); },
     async signOut() { s.user = null; ok(await db.auth.signOut({ scope: 'local' })); },
+    async setName(name) { s.user = person(ok(await db.auth.updateUser({ data: { journal_name: name } })).user); },
     async load() {
       const [accounts, rules, trades, prof] = await Promise.all([
         db.from('accounts').select('id,name,market,type,broker,currency,capital').order('created_at').then(ok),

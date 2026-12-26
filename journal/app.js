@@ -324,7 +324,11 @@ const V = {
       ${x.id ? `<button type="button" class="link" data-delacc="${x.id}" data-n="${k}">Delete account</button>` : ''}</form>`;
   },
 
-  plans: () => plansCard()
+  plans: () => plansCard(),
+
+  name: () => `<h1>Change name</h1><p class="soft">This is the name shown in your journal. Your Google account does not change.</p>
+    <form id="fname" style="display:grid;gap:24px" novalidate><div class="field"><label for="un">Your name</label><input id="un" type="text" maxlength="30" autocomplete="nickname" value="${esc(store.user.name)}"></div>
+    <p class="err" id="ferr" role="alert"></p><button class="btn wide">Save</button><button type="button" class="link" data-go="trades">Cancel</button></form>`
 };
 
 const about = x => [MARKET[x.market], TYPE[x.type], esc(x.broker), x.capital ? amount(x.capital, x.currency) : ''].filter(Boolean).join(', ');
@@ -381,18 +385,18 @@ function filterSheet() {
 const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#done').textContent = doneText(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
-const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
+const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
 
 function draw(focus) {
   const inn = !!store.user;
   if (inn) {
     if (!accOf(S.acc) && !(all() && D.accounts.length > 1)) S.acc = D.accounts[0]?.id || null;
-    if (!D.accounts.length) S.view = 'account';
+    if (!D.accounts.length && S.view !== 'name') S.view = 'account';
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
-  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish', 'trade'].includes(v), first = inn ? store.user.name.trim().split(/\s+/)[0] : '';
+  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'finish', 'trade', 'name'].includes(v), first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
   document.body.className = inn ? '' : 'login';
-  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc(first[0]) + '</i><span>' + esc(first) + '</span></button></div>' : '';
+  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   $('#tabs').innerHTML = inn && D.accounts.length ? [['trades', 'Trades'], ['add', 'Add'], ['dash', 'Dashboard'], ['rules', 'Rules']].map(([k, l]) => `<button data-go="${k}" class="${k === 'add' ? 'add' : ''}" ${v === k || (v === 'trade' && k === 'trades') ? 'aria-current="page"' : ''}>${l}</button>`).join('') : '';
   app.innerHTML = V[v]();
@@ -463,6 +467,10 @@ document.addEventListener('submit', e => {
   const save = fn => { btn.disabled = true; run(fn).finally(() => btn.disabled = false); };
   if (f.id === 'frule') { const t = $('#nr').value.trim(); if (t) save(async () => { await store.addRule(t, S.acc); await refresh(); $('#nr').focus(); toast('Rule added'); }); }
   else if (f.dataset.editrule) { const t = $('#er').value.trim(); if (t) save(async () => { await store.editRule(f.dataset.editrule, t); S.id = null; await refresh(); toast('Rule saved'); }); }
+  else if (f.id === 'fname') {
+    const name = $('#un').value.trim().replace(/\s+/g, ' '); if (!name) return err('Type a name.');
+    save(async () => { await store.setName(name); go('trades'); toast('Name saved'); });
+  }
   else if (f.id === 'facc') {
     const name = $('#an').value.trim(), cap = $('#ak').value; if (!name) return err('Give this account a name.');
     if (!$('#ak').checkValidity()) return err('Type the capital as a number, for example 100000.');
