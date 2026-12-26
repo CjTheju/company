@@ -178,11 +178,16 @@ const plansCard = () => {
 // The trades that match the pair, the dates and the chosen result.
 const plain = x => x.toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
 const searching = () => !!S.q.trim() || S.when !== 'any';
-function found() {
+const WHEN = { any: 'Any date', week: 'This week', month: 'This month', pick: 'Pick dates' };
+const chosen = () => [S.q.trim().toUpperCase(), S.when === 'pick' ? [S.tfrom && 'from ' + date(S.tfrom + 'T00:00'), S.tto && 'to ' + date(S.tto + 'T00:00')].filter(Boolean).join(' ') : S.when === 'any' ? '' : WHEN[S.when]].filter(Boolean).join(', ');
+function matches() {
   const f = { all: () => 1, open: t => !t.outcome, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
   const mine = scope(), q = plain(S.q), [a, b] = span(S.when, S.tfrom, S.tto);
-  const list = mine.filter(t => f[S.filter](t) && plain(t.symbol).includes(q) && (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
-  const count = searching() ? `<div class="row"><p class="soft" role="status">${list.length} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear search</button></div>` : '';
+  return mine.filter(t => f[S.filter](t) && plain(t.symbol).includes(q) && (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
+}
+function found() {
+  const mine = scope(), list = matches();
+  const count = searching() ? `<div class="row now"><p class="soft"><strong>${esc(chosen())}</strong> ${list.length} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear</button></div>` : '';
   return count + (list.length ? `<ul class="trades ${layout}">${list.map(t => layout === 'list' ? listRow(t) : layout === 'grid' ? gridTile(t) : card(t, true)).join('')}</ul>`
     : `<div class="card"><p>${!mine.length ? 'Save your first trade. It takes less than a minute.' : searching() ? 'No trades match. Try another pair or date.' : 'No trades here yet.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`);
 }
@@ -201,12 +206,9 @@ const V = {
     <p class="soft" style="font-size:16px">Other users cannot see your trades. By continuing you confirm that you are 18 or over and agree to our <a href="../Terms.html">Terms</a> and <a href="../Privacy.html">Privacy Policy</a>.</p>`,
 
   trades() {
-    const mine = scope(), pairs = [...new Set(mine.map(t => t.symbol))].sort();
+    const mine = scope();
     return `<div class="row"><h1>My trades</h1>${mine.length ? `<div class="views" role="group" aria-label="View">${Object.entries(LAYOUT).map(([k, [l, i]]) => `<button data-layout="${k}" aria-pressed="${layout === k}" aria-label="${l}" title="${l}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${i}</svg></button>`).join('')}</div>` : ''}</div>
-      ${mine.length ? `<div class="find" role="search"><div class="two"><div class="field"><label for="q">Pair</label><input id="q" type="text" maxlength="20" list="pairs" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="Search" value="${esc(S.q)}"><datalist id="pairs">${pairs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
-        <div class="field"><label for="when">Date</label><select id="when">${Object.entries({ any: 'Any date', week: 'This week', month: 'This month', pick: 'Pick dates' }).map(([k, l]) => `<option value="${k}" ${S.when === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-        ${S.when === 'pick' ? `<div class="two"><div class="field"><label for="tfrom">From</label><input id="tfrom" type="date" value="${S.tfrom}" max="${S.tto}"></div><div class="field"><label for="tto">To</label><input id="tto" type="date" value="${S.tto}" min="${S.tfrom}"></div></div>` : ''}</div>` : ''}
-      <div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['wins', 'Wins'], ['losses', 'Losses'], ['panic', 'Panic exits']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
+      <div class="sift">${mine.length ? `<button class="sieve" data-act="filter" aria-haspopup="dialog" aria-label="Filter by pair or date${searching() ? ', on' : ''}" title="Filter" ${searching() ? 'data-on' : ''}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>` : ''}<div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['wins', 'Wins'], ['losses', 'Losses'], ['panic', 'Panic exits']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
       <div id="found">${found()}</div>`;
   },
 
@@ -352,6 +354,20 @@ function sheet(html) {
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('button')) d.close(); });
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
+// Pair and date, opened from the small filter icon. The list behind changes straight away.
+const showN = () => { const n = matches().length; return n ? `Show ${n} trade${n > 1 ? 's' : ''}` : 'No trades match'; };
+function filterSheet() {
+  const pairs = [...new Set(scope().map(t => t.symbol))].sort();
+  sheet(`<h2>Filter trades</h2>
+    <div class="field"><label for="q">Pair</label><input id="q" type="text" maxlength="20" list="pairs" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="All pairs" value="${esc(S.q)}"><datalist id="pairs">${pairs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+    <div class="field"><label for="when">Date</label><select id="when">${Object.entries(WHEN).map(([k, l]) => `<option value="${k}" ${S.when === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="two" id="days" ${S.when === 'pick' ? '' : 'hidden'}><div class="field"><label for="tfrom">From</label><input id="tfrom" type="date" value="${S.tfrom}" max="${S.tto}"></div><div class="field"><label for="tto">To</label><input id="tto" type="date" value="${S.tto}" min="${S.tfrom}"></div></div>
+    <button class="btn wide" id="showN">${showN()}</button><button class="link" data-clear>Clear filter</button>`);
+  const d = $('dialog.sheet'); d.setAttribute('aria-label', 'Filter trades');
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q') { e.preventDefault(); d.close(); } });
+  d.addEventListener('close', () => { if (S.view === 'trades') { draw(); $('[data-act=filter]')?.focus({ preventScroll: true }); } });
+}
+const sifted = () => { $('#found').innerHTML = found(); watchPics(); $('#showN').textContent = showN(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
 const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
@@ -400,7 +416,7 @@ document.addEventListener('click', e => {
   else if ('back' in d) { S.view = 'trades'; S.id = null; draw(); if (back) { scrollTo(0, back.y); $(`[data-go=trade][data-id="${back.id}"]`)?.focus({ preventScroll: true }); } }
   else if (d.go) { if (d.go === 'trade') back = { y: scrollY, id: d.id }; go(d.go, d.id); }
   else if (d.filter) { S.filter = d.filter; draw(); $(`[data-filter=${d.filter}]`).focus(); }
-  else if ('clear' in d) { S.q = ''; S.when = 'any'; draw(); $('#q').focus({ preventScroll: true }); }
+  else if ('clear' in d) { S.q = ''; S.when = 'any'; draw(); $('[data-act=filter]').focus({ preventScroll: true }); }
   else if (d.acc) { if (d.acc !== S.acc) { S.q = ''; S.when = 'any'; } S.acc = d.acc; S.id = null; if (S.view === 'accounts') S.view = 'trades'; draw(true); }
   else if (d.range) { if (d.range === 'pick' && !S.from) { const [x] = span(S.range), y = x || new Date(D.trades.at(-1)?.opened || Date.now()); S.from = day(y); S.to = day(new Date()); } S.range = d.range; draw(); $(`[data-range=${d.range}]`).focus(); }
   else if (d.unit) { S.unit = d.unit; draw(); $(`[data-unit=${d.unit}]`).focus(); }
@@ -410,6 +426,7 @@ document.addEventListener('click', e => {
     if (!d.sure) { d.sure = 1; b.textContent = +d.n ? `Tap again to delete this account and its ${d.n} trade${+d.n > 1 ? 's' : ''} for good` : 'Tap again to delete for good'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete account'; } }, 5000); }
     else run(async () => { const ph = D.trades.filter(t => t.account === d.delacc).flatMap(t => [t.before, t.after]).filter(isPhoto); await store.deleteAccount(d.delacc); if (ph.length) await store.dropPhotos(ph).catch(() => {}); S.view = 'accounts'; S.id = null; await refresh(true); toast('Account deleted'); });
   }
+  else if (d.act === 'filter') filterSheet();
   else if (d.act === 'me') meSheet();
   else if (d.act === 'where') accSheet();
   else if (d.edit) { S.id = d.edit; draw(); $('#er').focus(); }
@@ -423,10 +440,10 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const c = e.target;
-  if (c.id === 'when') { S.when = c.value; if (S.when === 'pick' && !S.tfrom) { S.tfrom = day(new Date(scope().at(-1).opened)); S.tto = day(new Date()); } draw(); $('#when').focus({ preventScroll: true }); return; }
-  if (c.id === 'tfrom' || c.id === 'tto') { S[c.id] = c.value; $('#tfrom').max = S.tto; $('#tto').min = S.tfrom; $('#found').innerHTML = found(); watchPics(); return; }
+  if (c.id === 'when') { S.when = c.value; if (S.when === 'pick' && !S.tfrom) { S.tfrom = day(new Date(scope().at(-1).opened)); S.tto = day(new Date()); } $('#days').hidden = S.when !== 'pick'; $('#tfrom').value = $('#tto').min = S.tfrom; $('#tto').value = $('#tfrom').max = S.tto; sifted(); return; }
+  if (c.id === 'tfrom' || c.id === 'tto') { S[c.id] = c.value; $('#tfrom').max = S.tto; $('#tto').min = S.tfrom; sifted(); return; }
   if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (e.target.name === 'mode') { const m = e.target.value, was = D.mode; D.mode = m; if (S.view === 'add') redrawAdd(); else $('#hint').innerHTML = HINT[m]; run(async () => { try { await store.setMode(m); if (S.view !== 'add') toast('Saved'); } catch (x) { D.mode = was; S.view === 'add' ? redrawAdd() : draw(); throw x; } }); } if (e.target.name === 'rule') left(); if (e.target.name === 'ended') { const x = $('#end'); x.hidden = !e.target.value; x.innerHTML = e.target.value ? endFields({}) : ''; } });
-document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; $('#found').innerHTML = found(); watchPics(); } if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; sifted(); } if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
 document.addEventListener('paste', e => { const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button.btn:not([type=button])'), err = m => { $('#ferr').textContent = m; };
