@@ -366,19 +366,19 @@ function sheet(html) {
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 // Pair and date, opened from the small filter icon. The list behind changes straight away.
-const showN = () => { const n = matches().length; return n ? `Show ${n} trade${n > 1 ? 's' : ''}` : 'No trades match'; };
+const countLine = () => { const n = matches().length; return !searching() ? '' : n ? `${n} trade${n > 1 ? 's' : ''} found` : 'No trades found'; };
 function filterSheet() {
   const pairs = [...new Set(scope().map(t => t.symbol))].sort();
   sheet(`<h2>Filter trades</h2>
     <div class="field"><label for="q">Pair</label><input id="q" type="text" maxlength="20" list="pairs" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="All pairs" value="${esc(S.q)}"><datalist id="pairs">${pairs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
     <div class="field"><label for="when">Date</label><select id="when">${Object.entries(WHEN).map(([k, l]) => `<option value="${k}" ${S.when === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="two" id="days" ${S.when === 'pick' ? '' : 'hidden'}><div class="field"><label for="tfrom">From</label><input id="tfrom" type="date" value="${S.tfrom}" max="${S.tto}"></div><div class="field"><label for="tto">To</label><input id="tto" type="date" value="${S.tto}" min="${S.tfrom}"></div></div>
-    <button class="btn wide" id="showN">${showN()}</button><button class="link" data-clear>Clear filter</button>`);
+    <p class="soft" id="hits" role="status">${countLine()}</p><button class="btn wide" id="done">Done</button><button class="link" data-clear>Clear filter</button>`);
   const d = $('dialog.sheet'); d.setAttribute('aria-label', 'Filter trades');
   d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q') { e.preventDefault(); d.close(); } });
   d.addEventListener('close', () => { if (S.view === 'trades') { draw(); $('[data-act=filter]')?.focus({ preventScroll: true }); } });
 }
-const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#showN').textContent = showN(); };
+const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#hits').textContent = countLine(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
 const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="accounts"><strong>My accounts</strong></button><button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
