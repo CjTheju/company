@@ -36,11 +36,10 @@ const store = (() => {
     },
     async setName(name) { s.user = person(ok(await db.auth.updateUser({ data: { journal_name: name } })).user); },
     async load() {
-      const [accounts, rules, trades, prof] = await Promise.all([
+      const [accounts, rules, trades] = await Promise.all([
         db.from('accounts').select('id,name,market,type,broker,currency,capital').order('created_at').then(ok),
         db.from('rules').select('id,rule_text,account_id').eq('is_active', true).order('position').order('created_at').then(ok),
-        everyTrade(),
-        db.from('profiles').select('chart_mode').maybeSingle().then(ok)
+        everyTrade()
       ]);
       // Rules and trades saved before accounts existed move into the first account.
       if (accounts.length) for (const [name, rows] of [['rules', rules], ['trades', trades]]) if (rows.some(x => !x.account_id)) {
@@ -53,17 +52,16 @@ const store = (() => {
         (data || []).forEach(x => { if (x.signedUrl) urls.set('photo:' + x.path, x.signedUrl); });
       }
       return {
-        mode: prof?.chart_mode || 'both',
         accounts: accounts.map(x => ({ ...x, broker: x.broker || '', capital: x.capital == null ? null : +x.capital })),
         rules: rules.map(r => ({ id: r.id, account: r.account_id, text: r.rule_text })),
         trades: trades.map(t => ({
           id: t.id, account: t.account_id, symbol: t.symbol, direction: t.direction, before: t.before_url || '', after: t.after_url || '',
           outcome: t.outcome, r: t.result_r == null ? null : +t.result_r, why: t.entry_note || '', note: t.note || '', opened: t.opened_at, closed: t.closed_at, money: t.money == null ? null : +t.money,
+          lots: t.lots == null ? null : +t.lots, risk: t.risk == null ? null : +t.risk, parts: t.parts || [],
           rules: t.trade_rules.map(r => ({ text: r.rule_text, followed: r.followed }))
         }))
       };
     },
-    async setMode(m) { ok(await db.from('profiles').upsert({ id: s.user.id, chart_mode: m })); },
     async addPhoto(blob) {
       const path = `${s.user.id}/${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
       const { error } = await box.upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
@@ -89,13 +87,15 @@ const store = (() => {
     async removeRule(id) { ok(await db.from('rules').update({ is_active: false }).eq('id', id)); },
     async addTrade(t) {
       ok(await db.rpc('save_trade', {
-        p_trade: { account_id: t.account, money: t.money == null ? '' : String(t.money), symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why, after_url: t.after || '', outcome: t.outcome || '', result_r: t.r == null ? '' : String(t.r), note: t.note || '' },
+        p_trade: { account_id: t.account, lots: t.lots == null ? '' : String(t.lots), risk: t.risk == null ? '' : String(t.risk), symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why },
         p_rules: t.rules.map(r => ({ rule_id: r.id, rule_text: r.text, followed: r.followed }))
       }));
     },
-    async finishTrade(id, v) {
-      const old = ok(await db.from('trades').select('closed_at').eq('id', id).single());
-      ok(await db.from('trades').update({ outcome: v.outcome, before_url: v.before || null, after_url: v.after || null, result_r: v.r, money: v.money, note: v.note || null, entry_note: v.why || null, closed_at: old.closed_at || new Date().toISOString() }).eq('id', id));
+    // Changes only the values it is given. A trade with an outcome also gets a closing time.
+    async updateTrade(id, v) {
+      const name = { before: 'before_url', after: 'after_url', r: 'result_r', why: 'entry_note' }, row = Object.fromEntries(Object.entries(v).map(([k, x]) => [name[k] || k, x === '' ? null : x]));
+      if (v.outcome) row.closed_at = ok(await db.from('trades').select('closed_at').eq('id', id).single()).closed_at || new Date().toISOString();
+      ok(await db.from('trades').update(row).eq('id', id));
     },
     async deleteTrade(id) { ok(await db.from('trades').delete().eq('id', id)); }
   };
