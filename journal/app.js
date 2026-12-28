@@ -41,7 +41,7 @@ function zoom(b) {
 }
 // Shows the chart under the box as soon as a TradingView link is pasted.
 function peek(i) {
-  let e = i.nextElementSibling; if (!e?.classList.contains('peek')) { i.insertAdjacentHTML('afterend', '<p class="peek soft"></p>'); e = i.nextElementSibling; }
+  const w = i.closest('.paste'); let e = w.nextElementSibling; if (!e?.classList.contains('peek')) { w.insertAdjacentHTML('afterend', '<p class="peek soft" role="status"></p>'); e = w.nextElementSibling; }
   const u = i.value.trim(), p = pic(u); e.textContent = '';
   if (p && !store.preview) { const m = new Image(); m.alt = 'Your chart'; m.onerror = () => e.textContent = 'We could not find this chart. Copy the link again.'; m.src = p; e.append(m); }
   else if (p) e.textContent = 'Chart link found. The picture shows on the live website.';
@@ -101,7 +101,7 @@ const card = (t, big) => `<li class="card">
   <div class="row" style="justify-content:flex-start;gap:24px">${t.outcome ? `<button class="link" data-go="finish" data-id="${t.id}">Edit</button>` : ''}<button class="link" data-del="${t.id}">Delete</button></div>
 </li>`;
 
-// One chart: a photo from the phone or computer, or a TradingView link.
+// One chart: a link first, because links need no storage. A photo is the second choice.
 function chartField(id, label, val) {
   C[id] = { ref: isPhoto(val) ? val : '' };
   return `<fieldset class="field chart" data-chart="${id}"><legend style="margin-bottom:7px">${label}</legend><div class="chartin">${chartIn(id, isPhoto(val) || val === 'sample' ? '' : val)}</div></fieldset>`;
@@ -110,8 +110,9 @@ const chartIn = (id, link) => {
   const c = C[id], src = c.src || (c.ref && pic(c.ref));
   return c.blob || c.ref
     ? `<img class="got" src="${esc(src)}" alt="Your chart photo"><button type="button" class="link" data-unphoto="${id}">Remove photo</button>`
-    : `<input type="file" id="${id}f" class="file" accept="image/*" data-photo="${id}"><label for="${id}f" class="btn line wide">Add photo</label>
-      <label for="${id}" class="soft" style="font-weight:400">Or paste a TradingView link</label><input id="${id}" type="url" inputmode="url" maxlength="500" placeholder="https://www.tradingview.com/x/..." value="${esc(link || '')}">`;
+    : `<div class="paste"><input id="${id}" type="url" inputmode="url" maxlength="500" autocomplete="off" aria-label="Chart link" aria-describedby="${id}h" placeholder="Paste chart link" value="${esc(link || '')}"><button type="button" class="btn" data-paste="${id}">Paste</button></div>
+      <p class="soft" id="${id}h">In TradingView, tap the camera icon, then Copy link. Links are free and have no limit.</p>
+      <input type="file" id="${id}f" class="file" accept="image/*" data-photo="${id}"><label for="${id}f" class="link addphoto">Or add a photo</label>`;
 };
 const redraw = id => { app.querySelector(`[data-chart=${id}] .chartin`).innerHTML = chartIn(id); };
 const chartVal = id => C[id].blob ? C[id] : C[id].ref || $('#' + id).value.trim();
@@ -128,6 +129,15 @@ async function shrink(file) {
     if (b && b.size < 400000) return b;
   }
   throw new Error('too big');
+}
+// The Paste button. Some browsers do not let a page read what was copied, so then it says how to paste by hand.
+async function pasteLink(id) {
+  const i = $('#' + id); let t = '';
+  try { t = (await navigator.clipboard.readText()).trim(); } catch { i.focus(); return toast('Press and hold the box, then choose Paste.', 5000); }
+  if (!i.isConnected) return;
+  const u = t.match(/https:\/\/\S+/)?.[0];
+  if (!u) { i.focus(); return toast('No link is copied yet. Copy the chart link first.', 5000); }
+  i.value = u.slice(0, 500); peek(i);
 }
 async function pickPhoto(id, file) {
   if (!file) return;
@@ -164,8 +174,8 @@ const befOpen = t => t.before ? !!t.outcome : D.mode === 'both';
 
 const box = n => `<svg width="${n * 17 - 3}" height="14" aria-hidden="true">${[...Array(n)].map((_, i) => `<rect x="${i * 17 + 1}" y="1" width="12" height="12" rx="3" fill="${n === 2 && !i ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2"/>`).join('')}</svg>`;
 const HINT = {
-  both: `<strong>Best for learning.</strong> See your plan and the result side by side. Uses up to 2 of your ${store.photoLimit} free photos.`,
-  after: `<strong>Saves your limit.</strong> Uses only 1 of your ${store.photoLimit} free photos, and it is quicker to fill in.`
+  both: `<strong>Best for learning.</strong> See your plan and the result side by side. Uses up to 2 of your ${store.photoLimit} free photos, or none if you paste links.`,
+  after: `<strong>Saves your limit.</strong> Uses only 1 of your ${store.photoLimit} free photos, or none if you paste a link. It is also quicker to fill in.`
 };
 const modeSwitch = () => `<div class="mode"><div class="switch" role="radiogroup" aria-label="Which charts do you save?">${[['both', 'Before + after', 2], ['after', 'Only after', 1]].map(([k, l, n]) => `<label><input type="radio" name="mode" value="${k}" ${D.mode === k ? 'checked' : ''}><span>${box(n)}${l}</span></label>`).join('')}</div><p class="soft" id="hint" aria-live="polite">${HINT[D.mode]}</p></div>`;
 const plansCard = () => {
@@ -485,6 +495,7 @@ async function run(f) { try { await f(); } catch (e) { console.error(e); toast(e
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.zoom) zoom(b);
+  else if (d.paste) pasteLink(d.paste);
   else if (d.unphoto) { C[d.unphoto] = {}; redraw(d.unphoto); $('#' + d.unphoto + 'f').focus(); }
   else if (d.layout) { layout = d.layout; try { localStorage.setItem('fx-layout', layout); } catch { } draw(); $(`[data-layout=${layout}]`).focus({ preventScroll: true }); }
   else if (d.show) { const x = b.closest('.bigshot'); x.querySelectorAll('[data-side]').forEach(i => i.hidden = i.dataset.side !== d.show); x.querySelectorAll('[data-show]').forEach(i => i.setAttribute('aria-pressed', i === b)); }
