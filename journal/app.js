@@ -22,6 +22,9 @@ const rOf = (m, risk) => { const x = risk ? round(m / risk) : null; return x == 
 // A booking keeps the lots that were closed. The first ones, from December 2026, kept a percent of the trade instead.
 const lot = n => +n.toFixed(8), partLots = (t, p) => p.lots ?? (p.pct ? t.lots * p.pct / 100 : NaN);
 // The lots that are still open, or 0 when that is not known, like in a trade without a lot size.
+// Equity is the starting capital plus every result, and what is already booked on open trades. It is empty when the account has no capital.
+const equity = a => a?.capital ? round(D.trades.reduce((n, t) => t.account === a.id ? n + (t.outcome ? t.money ?? 0 : t.parts.reduce((x, p) => x + p.money, 0)) : n, a.capital)) : null;
+const equityText = a => { const n = equity(a); return n == null ? '' : `equity ${n < 0 ? '−' : ''}${amount(n, a.currency)}`; };
 const openLots = t => { const n = t.lots ? lot(t.parts.reduce((n, p) => n - partLots(t, p), t.lots)) : 0; return n > 0 ? n : 0; };
 // In the Indian market people trade a quantity. An index moves in steps of its lot, and these sizes are from December 2026.
 const STEP = { NIFTY: 65, BANKNIFTY: 30, FINNIFTY: 60, MIDCPNIFTY: 120, SENSEX: 20 };
@@ -394,7 +397,7 @@ function pop(label) {
 }
 function riskSheet(then) {
   const cap = acc().capital, c = CUR[acc().currency].trim(), d = pop('Risk per trade'), pc = x => tidy((x / cap * 100).toFixed(2));
-  d.innerHTML = `<form novalidate><h2>How much do you risk?</h2><p class="soft">${cap ? `Your capital is ${amount(cap, acc().currency)}` : 'The money you lose if your stop loss hits.'}</p>
+  d.innerHTML = `<form novalidate><h2>How much do you risk?</h2><p class="soft">${cap ? `Your starting capital is ${amount(cap, acc().currency)}` : 'The money you lose if your stop loss hits.'}</p>
     ${cap ? `<div class="quick" role="group" aria-label="Usual risk">${[.25, .5, 1, 2].map(q => { const v = round(q * cap / 100); return `<button type="button" data-q="${v}" aria-pressed="${v === W.risk}">${q}%<small>${amount(v, acc().currency)}</small></button>`; }).join('')}</div>` : ''}
     <div class="${cap ? 'pair2' : ''}"><label class="box">${c}<input type="text" id="rm" inputmode="decimal" autocomplete="off" maxlength="14" aria-label="Risk in ${c}" value="${W.risk ? tidy(W.risk) : ''}"></label>${cap ? `<span aria-hidden="true">=</span><label class="box"><input type="text" id="rp" inputmode="decimal" autocomplete="off" maxlength="7" aria-label="Risk in percent" value="${W.risk ? pc(W.risk) : ''}">%</label>` : ''}</div>
     ${cap ? '' : '<p class="soft">Add the capital in My accounts to also see the risk in %.</p>'}<p class="err" role="alert"></p><button class="btn wide">Done</button>${then ? '<button type="button" class="link" data-skip>Continue without risk</button>' : ''}</form>`;
@@ -558,7 +561,7 @@ const V = {
     const c = accOf(t.account).currency, all = t.rules.length, n = t.rules.filter(x => x.followed).length, miss = t.rules.find(x => !x.followed), g = sign(t), every = all === 1 ? 'your rule' : `all ${all} rules`;
     const [a, b] = n === all ? g < 0 ? ['That was a good trade.', `You lost, but you followed ${every}. Losses like this are part of trading.`] : [g ? 'Well done.' : 'Good discipline.', `You followed ${every}.`]
       : ['Saved.', `You followed ${n} of ${all} rule${all > 1 ? 's' : ''}. Next time, watch this one:<br><strong>${esc(miss.text)}</strong>`];
-    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${tint(g)}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span>${pipText(t) ? `<span class="soft">${pipText(t)}</span>` : ''}</div></div>
+    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${tint(g)}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span>${pipText(t) ? `<span class="soft">${pipText(t)}</span>` : ''}${equity(accOf(t.account)) == null ? '' : `<span class="soft">Equity now ${equityText(accOf(t.account)).slice(7)}</span>`}</div></div>
       <button class="btn wide" data-go="trades">Done</button><button class="link" data-go="edit" data-id="${t.id}">${t.after ? 'Add a note' : 'Add after chart or a note'}</button></div>`;
   },
 
@@ -611,7 +614,7 @@ const V = {
       ${!done.length ? '<div class="card"><p>No finished trades in these dates.</p></div>' : `
       <section class="hero"><div class="row"><h2>${unit ? 'Total result' : 'Win rate'}</h2>${hasM && hasR ? `<div class="units" role="group" aria-label="Show results in"><button data-unit="money" aria-pressed="${unit === 'money'}">${CUR[c].trim()}</button><button data-unit="r" aria-pressed="${unit === 'r'}">R</button></div>` : ''}</div>
         <p class="huge">${unit ? fmt(run) : rate(done)}</p>
-        <p>${unit === 'money' && acc().capital ? `${run < 0 ? '−' : '+'}${Math.abs(run / acc().capital * 100).toFixed(1)}% of your ${amount(acc().capital, c)} capital` : unit ? 'R is the amount you risked on each trade.' : 'Add a result to your trades to see your profit here.'}</p></section>
+        <p>${unit === 'money' && acc().capital ? `${run < 0 ? '−' : '+'}${Math.abs(run / acc().capital * 100).toFixed(1)}% of your ${amount(acc().capital, c)} starting capital` : unit ? 'R is the amount you risked on each trade.' : 'Add a result to your trades to see your profit here.'}</p>${equity(acc()) == null ? '' : `<p class="eq"><span>Equity now</span><strong>${equityText(acc()).slice(7)}</strong></p>`}</section>
       <dl class="tiles">${tile('Win rate', rate(done))}${tile('Finished trades', done.length)}${unit ? tile('Average win', avg(cnt.filter(win))) + tile('Average loss', avg(cnt.filter(t => sign(t) < 0))) + tile('Biggest drop', drop ? fmt(-drop) : 'None') : ''}${tile('Wins and losses', w.length + ' and ' + l.length)}</dl>
       ${unit && cnt.length < done.length ? `<p class="soft">${done.length - cnt.length} trade${done.length - cnt.length > 1 ? 's have' : ' has'} no ${unit === 'money' ? 'money' : 'R'} result, so the totals leave ${done.length - cnt.length > 1 ? 'them' : 'it'} out.</p>` : ''}
       ${G ? `<section class="card"><h2>${all() ? 'Growth, all accounts' : 'Account growth'}</h2><div id="graph"></div><details><summary>See as a table</summary><table><thead><tr><th>Date</th><th>Trade</th><th>Result</th><th>Total</th></tr></thead><tbody>${pts.map(x => `<tr><td>${date(x.t.closed)}</td><td>${esc(x.t.symbol)}</td><td>${fmt(val(x.t))}</td><td>${fmt(x.v)}</td></tr>`).join('')}</tbody></table></details></section>` : ''}
@@ -638,7 +641,7 @@ const V = {
       <fieldset><legend style="margin-bottom:7px">Type of account</legend><div class="pick">${opts(TYPE, 'type', x.type)}</div></fieldset>
       <div class="field"><label for="ab">Broker or platform (optional)</label><input id="ab" type="text" maxlength="60" autocomplete="off" value="${esc(x.broker)}"></div>
       <div class="two cap"><div class="field"><label for="ac">Currency</label><select id="ac" ${k ? 'disabled' : ''}>${Object.keys(CUR).map(i => `<option ${x.currency === i ? 'selected' : ''} value="${i}">${CUR[i].trim() === i ? i : CUR[i] + ' ' + i}</option>`).join('')}</select></div>
-      <div class="field"><label for="ak">Capital (optional)</label><input id="ak" type="number" min="0" step="0.01" inputmode="decimal" placeholder="100000" value="${x.capital || ''}"></div></div>
+      <div class="field"><label for="ak">Starting capital (optional)</label><input id="ak" type="number" min="0" step="0.01" inputmode="decimal" placeholder="100000" value="${x.capital || ''}" aria-describedby="akh"></div></div><p class="soft" id="akh" style="margin-top:-12px">Your equity starts here and moves with the result of each trade.</p>
       ${k ? '<p class="soft" style="margin-top:-12px">The currency cannot change after you add trades.</p>' : ''}
       <p class="err" id="ferr" role="alert"></p>
       <button class="btn wide">${x.id ? 'Save' : 'Create account'}</button>${first ? '' : '<button type="button" class="link" data-go="accounts">Cancel</button>'}
@@ -701,7 +704,7 @@ async function statementFile() {
   await store.saveFile(`FXPERTS-statement-${safe}-${day(new Date(start))}-to-${day(new Date(end))}.pdf`, file);
 }
 
-const about = x => [MARKET[x.market], TYPE[x.type], esc(x.broker), x.capital ? amount(x.capital, x.currency) : ''].filter(Boolean).join(', ');
+const about = x => [MARKET[x.market], TYPE[x.type], esc(x.broker), equityText(x)].filter(Boolean).join(', ');
 const pickOne = (h, q) => `<h1>${h}</h1><p>${q}</p><div style="display:grid;gap:12px">${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" data-stay="1"><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}</div>`;
 const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function span(range, from, to) {
@@ -778,7 +781,7 @@ function draw(focus) {
   const v = inn ? S.view : 'login', adding = v === 'add' && !all() && ruleList().length > 0, bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'done', 'edit', 'trade', 'name', 'statement'].includes(v) && !adding, first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
   document.body.className = !inn ? 'login' : adding ? 'adding' : '';
   $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
-  $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
+  $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], equityText(acc())].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   tabs(inn && D.accounts.length ? v : '');
   app.innerHTML = V[v]();
   watchPics(); if (adding) wire();

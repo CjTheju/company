@@ -177,3 +177,4 @@ summary{cursor:pointer;color:var(--blue);font-weight:700;padding:10px 0}table{wi
 .lotq,.lotl{color:var(--soft)}.lotq{display:grid;gap:6px}.lotl{margin-bottom:-7px}.lotq .box span{flex:none;font-size:18px;font-weight:700}.lotq .box button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#DCE5FC;color:#1E46CC;font-size:16px;font-weight:700}#stay:empty{display:none}
 /* one wheel for a quantity */
 .wheels.one{display:block;padding:0 76px}.wheels.one .wheel div{justify-items:center}.wheels.one .nl{position:absolute;left:24px;top:48px;line-height:48px;font-weight:700;z-index:1;pointer-events:none}
+.hero .eq{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;border-top:1px solid rgba(200,209,224,.25);padding-top:12px;margin-top:4px}.eq strong{color:#fff;font-size:22px;font-weight:900}
