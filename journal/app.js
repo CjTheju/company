@@ -19,9 +19,14 @@ const sign = t => t.money != null ? Math.sign(t.money) : t.r != null ? Math.sign
 // Lot size, risk and partial bookings. R is the result divided by the risk saved with the trade.
 const round = n => Math.round(n * 100) / 100;
 const rOf = (m, risk) => { const x = risk ? round(m / risk) : null; return x == null || x < -100 || x > 1000 ? null : x; };
-const openPart = t => 100 - t.parts.reduce((n, p) => n + p.pct, 0);
+// A booking keeps the lots that were closed. The first ones, from December 2026, kept a percent of the trade instead.
+const lot = n => +n.toFixed(8), partLots = (t, p) => p.lots ?? (p.pct ? t.lots * p.pct / 100 : NaN);
+// The lots that are still open, or 0 when that is not known, like in a trade without a lot size.
+const openLots = t => { const n = t.lots ? lot(t.parts.reduce((n, p) => n - partLots(t, p), t.lots)) : 0; return n > 0 ? n : 0; };
+const lastLots = t => t.parts.length ? openLots(t) ? `the last ${openLots(t)} lot` : 'the rest' : '';
 const sizeOf = t => [t.lots && `${t.lots} lot`, t.risk && `${amount(t.risk, accOf(t.account || S.acc).currency)} risk`].filter(Boolean).join(', ');
-const partList = t => t.parts.length ? `<ul class="parts">${t.parts.map(p => `<li><span>${p.pct}% booked</span><strong class="${p.money > 0 ? 'won' : ''}">${money(p.money, accOf(t.account).currency)}</strong></li>`).join('')}</ul>` : '';
+const tint = n => n > 0 ? 'won' : n < 0 ? 'lost' : '';
+const partList = t => t.parts.length ? `<ul class="parts">${t.parts.map(p => `<li><span>${p.lots ? `${p.lots} lot` : p.pct ? `${p.pct}%` : 'Part'} booked</span><strong class="${tint(p.money)}">${money(p.money, accOf(t.account).currency)}</strong></li>`).join('')}</ul>` : '';
 const win = t => sign(t) > 0;
 const skipped = t => t.rules.some(r => !r.followed);
 const R = n => { n = Math.round(n * 100) / 100; return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + 'R'; };
@@ -80,8 +85,8 @@ try { const x = localStorage.getItem('fx-layout'); if (Object.hasOwn(LAYOUT, x))
 const side = t => t.direction === 'long' ? 'buy' : 'sell';
 const inAcc = t => all() ? `<span class="soft">${esc(accOf(t.account).name)}</span>` : '';
 // The short result: money first, then R, then only win or loss.
-const score = t => !t.outcome ? `<strong class="open">${t.parts.length ? openPart(t) + '% open' : 'Open'}</strong>`
-  : `<strong class="${win(t) ? 'won' : ''}">${t.money != null ? money(t.money, accOf(t.account).currency) : t.r != null ? R(t.r) : sign(t) > 0 ? 'Win' : sign(t) < 0 ? 'Loss' : 'Even'}</strong>`;
+const score = t => !t.outcome ? `<strong class="open">${t.parts.length && openLots(t) ? openLots(t) + ' lot open' : 'Open'}</strong>`
+  : `<strong class="${tint(sign(t))}">${t.money != null ? money(t.money, accOf(t.account).currency) : t.r != null ? R(t.r) : sign(t) > 0 ? 'Win' : sign(t) < 0 ? 'Loss' : 'Even'}</strong>`;
 const second = t => t.outcome && t.money != null && t.r != null ? `<span class="soft">${R(t.r)}</span>` : '';
 const hasPic = u => u === 'sample' || (!!pic(u) && !store.preview);
 const listRow = t => `<li><button class="trow" data-go="trade" data-id="${t.id}"><span><b>${esc(t.symbol)} ${side(t)}</b><span class="soft">${date(t.opened)}${t.outcome ? ', ' + OUT[t.outcome].toLowerCase() : ''}</span>${inAcc(t)}</span><span class="end">${score(t)}${second(t)}</span></button></li>`;
@@ -105,8 +110,8 @@ const card = (t, big) => `<li class="card">
   <ul class="ticks">${t.rules.map(r => `<li>${mark(r.followed)}<span>${esc(r.text)}</span></li>`).join('')}</ul>
   ${notes(t)}${partList(t)}
   ${t.outcome
-    ? `<div><p class="tag">${[OUT[t.outcome], results(t)].filter(Boolean).join(', ')}</p></div>`
-    : `<button class="btn" data-go="close" data-id="${t.id}">Close ${t.parts.length ? `the last ${openPart(t)}%` : 'this trade'}</button>`}
+    ? `<p class="end3"><b>${OUT[t.outcome]}</b>${results(t) ? ` <strong class="${tint(sign(t))}">${results(t)}</strong>` : ''}</p>`
+    : `<button class="btn" data-do="close" data-v="${t.id}" aria-haspopup="dialog">Close ${t.parts.length ? lastLots(t) : 'this trade'}</button>`}
   <div class="row" style="justify-content:flex-start;gap:24px"><button class="link" data-go="edit" data-id="${t.id}">Edit</button>${t.parts.length && !t.outcome ? `<button class="link" data-do="undo" data-v="${t.id}">Undo last booking</button>` : ''}<button class="link" data-del="${t.id}">Delete</button></div>
 </li>`;
 
@@ -176,7 +181,7 @@ const searching = () => !!S.q.trim() || S.when !== 'any';
 const WHEN = { any: 'Any date', week: 'This week', month: 'This month', pick: 'Pick dates' };
 const chosen = () => [S.q.trim().toUpperCase(), S.when === 'pick' ? [S.tfrom && 'from ' + date(S.tfrom + 'T00:00'), S.tto && 'to ' + date(S.tto + 'T00:00')].filter(Boolean).join(' ') : S.when === 'any' ? '' : WHEN[S.when]].filter(Boolean).join(', ');
 function matches() {
-  const f = { all: () => 1, open: t => !t.outcome, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
+  const f = { all: () => 1, wins: t => t.outcome && win(t), losses: t => t.outcome && sign(t) < 0, panic: t => /^panic/.test(t.outcome || '') };
   const mine = scope(), q = plain(S.q), [a, b] = span(S.when, S.tfrom, S.tto);
   return mine.filter(t => f[S.filter](t) && plain(t.symbol).includes(q) && (!a || new Date(t.opened) >= a) && (!b || new Date(t.opened) < b));
 }
@@ -187,15 +192,20 @@ const more = all => {
   return `<p class="soft">Showing ${S.n} of ${all} trades</p><div>${(rest <= 50 ? [rest] : rest <= 100 ? [50, rest] : [50, 100]).map(k => `<button class="btn line" data-more="${k}">Show ${k === rest ? (k === 1 ? 'the last one' : `the last ${k}`) : k + ' more'}</button>`).join('')}</div>`;
 };
 function showMore(k) {
-  const list = matches(), ul = $('.trades'), from = S.n; S.n += k;
+  const list = matches().filter(t => t.outcome), ul = $('.trades'), from = S.n; S.n += k;
   ul.insertAdjacentHTML('beforeend', list.slice(from, S.n).map(item).join('')); $('#more').innerHTML = more(list.length); watchPics();
   ul.children[from]?.querySelector('button')?.focus({ preventScroll: true });
 }
+// How long ago the trade was added. It is only shown on the card. Nothing is counted from it, because many people write the journal later.
+const ago = s => { const m = Math.max(0, Math.floor((Date.now() - new Date(s)) / 6e4)), [n, u] = m < 60 ? [m, 'minute'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : [Math.floor(m / 1440), 'day']; return n ? `Open for ${n} ${u}${n > 1 ? 's' : ''}` : 'Open now'; };
+const openCard = t => `<li class="ocard"><p><i aria-hidden="true"></i>${ago(t.opened)}${all() ? `, ${esc(accOf(t.account).name)}` : ''}</p><button class="oname" data-go="trade" data-id="${t.id}" aria-label="${esc(t.symbol)} ${side(t)}, see the trade">${esc(t.symbol)} ${side(t) === 'buy' ? 'Buy' : 'Sell'}${svg('M9 5l7 7-7 7', 18, 3)}</button>
+  <span>${t.parts.length ? `${openLots(t) ? `${openLots(t)} lot open` : 'Partly open'}, ${(n => `<strong class="${tint(n)}">${money(n, accOf(t.account).currency)}</strong>`)(round(t.parts.reduce((n, p) => n + p.money, 0)))} booked` : sizeOf(t) || date(t.opened)}</span><button class="oclose" data-do="close" data-v="${t.id}" aria-haspopup="dialog">Close trade</button></li>`;
 function found() {
-  const mine = scope(), list = matches();
-  const count = searching() ? `<div class="row now"><p class="soft"><strong>${esc(chosen())}</strong> ${list.length} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear</button></div>` : '';
-  return count + (list.length ? `<ul class="trades ${layout}">${list.slice(0, S.n).map(item).join('')}</ul><div id="more">${more(list.length)}</div>`
-    : `<div class="card"><p>${!mine.length ? 'Save your first trade. It takes less than a minute.' : searching() ? 'No trades match. Try another pair or date.' : 'No trades here yet.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`);
+  const mine = scope(), hits = matches(), list = hits.filter(t => t.outcome), live = S.filter === 'all' ? hits.filter(t => !t.outcome) : [], n = list.length + live.length;
+  const count = searching() ? `<div class="row now"><p class="soft"><strong>${esc(chosen())}</strong> ${n} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear</button></div>` : '';
+  return count + (live.length ? `<ul class="ocards ${live.length > 1 ? 'many' : ''}" aria-label="Open trades">${live.map(openCard).join('')}</ul>${list.length ? '<h2 class="fin">Finished</h2>' : ''}` : '')
+    + (list.length ? `<ul class="trades ${layout}">${list.slice(0, S.n).map(item).join('')}</ul><div id="more">${more(list.length)}</div>`
+    : live.length ? '' : `<div class="card"><p>${!mine.length ? 'Save your first trade. It takes less than a minute.' : searching() ? 'No trades match. Try another pair or date.' : 'No trades here yet.'}</p>${mine.length ? '' : '<button class="btn" data-go="add">Add a trade</button>'}</div>`);
 }
 // A photo that cannot load turns into a short message.
 function watchPics() {
@@ -203,30 +213,36 @@ function watchPics() {
   app.querySelectorAll('[data-thumb]').forEach(i => i.onerror = () => i.outerHTML = '<span>No photo</span>');
 }
 
-// Adding a trade: three questions, one on each screen. Pair, lot size and risk come from the last trade.
-function draft() {
-  const mine = scope(), sized = mine.find(t => t.lots || t.risk);
-  return { acc: S.acc, step: sized ? 'side' : 'setup', first: !sized, symbol: mine[0]?.symbol || FIRST[acc().market], lots: sized?.lots || null, risk: sized?.risk || null, direction: '', ticks: ruleList().map(() => false) };
+// Adding a trade: three screens. Pair, lot size and risk start from the last trade of that pair.
+const COMMON = { fx: ['XAUUSD', 'EURUSD', 'GBPUSD'], in: ['NIFTY', 'BANKNIFTY', 'FINNIFTY'], crypto: ['BTCUSD', 'ETHUSD', 'SOLUSD'], other: [] };
+const pairKey = () => 'fx-pairs-' + S.acc;
+const ownPairs = () => { try { const x = JSON.parse(localStorage.getItem(pairKey())); return Array.isArray(x) ? x.filter(p => typeof p === 'string') : []; } catch { return []; } };
+function pairNames() {
+  const list = [...new Set([...scope().map(t => t.symbol), ...ownPairs()])].slice(0, 15);
+  return list.length > 2 ? list : [...new Set([...list, ...COMMON[acc().market] || []])];
 }
-const askPage = (step, title, body) => `<div class="ask">${step ? `<div class="dots" role="img" aria-label="Step ${step} of 3">${[1, 2, 3].map(i => `<i ${i <= step ? 'class="on"' : ''}></i>`).join('')}</div>` : ''}<h1>${title}</h1>${body}</div>`;
+const lastOf = p => scope().find(t => t.symbol === p && (t.lots || t.risk));
+function draft() {
+  const names = pairNames(), sized = lastOf(names[0]) || scope().find(t => t.lots || t.risk);
+  return { acc: S.acc, step: 'side', names, symbol: names[0] || '', lots: sized?.lots || .1, risk: sized?.risk || null, seen: {}, direction: '', ticks: ruleList().map(() => false), link: '', shot: null };
+}
+const svg = (d, n = 24, w = 2.4) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const I = { pen: 'M4 20l1-5L16 4l4 4L9 19z', plus: 'M12 5v14M5 12h14', tick: 'M5 12.5l4.5 4.500L19 7.500', back: 'M15 5l-7 7 7 7', link: 'M10 14a4.500 4.500 0 006.400 0l3-3A4.500 4.500 0 0013 4.600l-1 1M14 10a4.500 4.500 0 00-6.400 0l-3 3A4.500 4.500 0 0011 19.400l1-1' };
+const flow = (n, title, body, back) => `<div class="flow"><div class="dots" role="img" aria-label="Step ${n} of 3">${[1, 2, 3].map(i => `<i ${i <= n ? 'class="on"' : ''}></i>`).join('')}</div>
+  <div class="ftop">${back ? `<button class="back" data-do="step" data-v="${back}" aria-label="Back">${svg(I.back)}</button>` : ''}<h1>${title}</h1>${n === 1 && D.accounts.length > 1 ? `<button class="which" data-act="where" aria-haspopup="dialog" aria-label="Account: ${esc(acc().name)}. Change">${esc(acc().name)}</button>` : ''}</div>${body}</div>`;
+const pct = v => { const x = v / acc().capital * 100; return x && x < .01 ? 'under 0.01%' : +x.toFixed(2) + '%'; };
+const riskText = () => W.risk ? `<span>Risk</span><b>${amount(W.risk, acc().currency)}</b>${acc().capital ? `<em>${pct(W.risk)}</em>` : ''}` : `<b>Set your risk</b>${svg(I.pen, 17)}`;
+const tidy = v => String(+(+v).toFixed(8));
+// A rule can be up to 200 letters. Its tile asks for enough height, and a very long one gets the full width.
+const need = t => { const wide = t.length > 90; return { wide, h: Math.max(48, Math.ceil(t.length / (wide ? 32 : 13)) * 17 + 16) }; };
 const ADD = {
-  setup: () => {
-    const pairs = [...new Set(scope().map(t => t.symbol))].slice(0, 4), c = CUR[acc().currency].trim();
-    return askPage(0, W.first ? 'Set this once' : 'Change for this trade', `${W.first ? '<p class="soft">We fill this in for you on every next trade.</p>' : ''}<form id="fsize" novalidate>
-      <div class="field"><label for="sym">Pair</label><input id="sym" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(W.symbol)}">${pairs.length > 1 ? `<div class="chips wrap" role="group" aria-label="Your pairs">${pairs.map(p => `<button type="button" data-do="pair" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}</div>
-      <div class="field"><label for="lots">Lot size</label><input id="lots" type="number" step="any" min="0" inputmode="decimal" autocomplete="off" value="${W.lots ?? ''}" placeholder="Example: 0.10"></div>
-      <div class="field"><label for="risk">Risk in ${c}</label><input id="risk" type="number" step="any" min="0" inputmode="decimal" autocomplete="off" value="${W.risk ?? ''}" placeholder="Example: 100" aria-describedby="riskh"><p class="soft" id="riskh">The money you lose if your stop loss hits.</p></div>
-      <p class="err" id="ferr" role="alert"></p><button class="btn wide">${W.first ? 'Next' : 'Save'}</button></form>${W.first ? '<button class="link" data-do="step" data-v="side">Skip for now</button>' : ''}`);
-  },
-  side: () => askPage(1, 'Buy or sell?', `<div class="usual"><p><strong>${esc(W.symbol || 'No pair')}</strong> <span class="soft">${sizeOf(W) || 'no size or risk yet'}</span></p><button class="link" data-do="step" data-v="setup" aria-label="Change pair, lot size or risk">Change</button></div>
-    <div class="taps"><button class="tap" data-do="dir" data-v="long">Buy</button><button class="tap dark" data-do="dir" data-v="short">Sell</button></div>`),
-  rules: () => { const l = ruleList(), n = l.length;
-    return askPage(2, `Did you follow your rule${n > 1 ? 's' : ''}?`, `<ul class="card said">${l.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul><div class="taps"><button class="tap" data-do="all">Yes${n > 1 ? `, all ${n}` : ''}</button><button class="tap line" data-do="step" data-v="${n > 1 ? 'some' : 'chart'}">${n > 1 ? 'I skipped some' : 'No'}</button></div>`); },
-  some: () => askPage(2, 'Tick the ones you followed', `<div class="pick" role="group" aria-label="Rules you followed">${ruleList().map((x, i) => `<label class="opt"><input type="checkbox" name="rule" value="${i}" ${W.ticks[i] ? 'checked' : ''}>${esc(x.text)}</label>`).join('')}</div><button class="btn wide" data-do="step" data-v="chart">Next</button>`),
-  chart: () => askPage(3, 'Add your chart', `<div class="taps"><button class="tap" data-do="paste"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 006.4 0l3-3A4.5 4.5 0 0013 4.6l-1 1M14 10a4.5 4.5 0 00-6.4 0l-3 3A4.5 4.5 0 0011 19.400l1-1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Paste chart link<small>and save the trade</small></button></div>
-    <p class="soft">In TradingView, tap the camera icon, then Copy link.</p>
-    <input type="file" id="beff" class="file" accept="image/*" data-first="1"><label for="beff" class="link addphoto">Add a photo instead</label><button class="link" data-do="nochart">Save without a chart</button>`),
-  link: () => askPage(3, 'Add your chart', `<form id="flink" novalidate>${chartField('bef', 'Chart link', W.link || '')}<p class="err" id="ferr" role="alert"></p><button class="btn wide">Save trade</button></form><button class="link" data-do="nochart">Save without a chart</button>`)
+  side: () => flow(1, 'Buy or sell?', `<div class="pr"><div class="prs" role="group" aria-label="Pair"></div><button class="plus" data-do="newpair" aria-label="Add a pair">${svg(I.plus, 22, 3)}</button></div>
+    <div class="lotbox"></div><p class="err" id="lerr" role="alert"></p>
+    <div class="stepr"><button class="by" data-do="risk" data-v="-1" aria-label="Less risk">−</button><button class="riskb" data-do="risktype" aria-haspopup="dialog">${riskText()}</button><button class="by" data-do="risk" data-v="1" aria-label="More risk">+</button></div>
+    <div class="bs"><button data-do="dir" data-v="long">Buy</button><button class="dark" data-do="dir" data-v="short">Sell</button></div>`),
+  rules: () => { const l = ruleList();
+    return flow(2, 'Light up your rules', `<div class="rtiles" role="group" aria-label="Rules you followed">${l.map((x, i) => { const n = need(x.text); return `<button class="rtile ${n.wide ? 'wide' : ''} ${n.h > 100 ? 'long' : ''}" style="min-height:${n.h}px" data-do="light" data-v="${i}" aria-pressed="${W.ticks[i]}"><span class="rin"><span class="no">${i + 1}</span><span class="tk">${svg(I.tick, 16, 3.6)}</span><span class="tx">${esc(x.text)}</span></span></button>`; }).join('')}</div><button class="go" data-do="ruled"></button>`, 'side'); },
+  chart: () => flow(3, 'Add your chart', `<p class="sum"><b>${esc(W.symbol)} ${W.direction === 'long' ? 'Buy' : 'Sell'}</b> ${sizeOf(W)}</p><div class="cf"></div><p class="how" id="how"></p><div class="end2"><button data-do="open">Still open</button><button class="dark" data-do="closed" aria-haspopup="dialog">Already closed</button></div>`, 'rules')
 };
 let busy = false;
 const once = fn => { if (busy) return; busy = true; run(fn).finally(() => busy = false); };
@@ -236,50 +252,240 @@ function typed(i) {
   if (/^\d+,\d{1,2}$/.test(x)) x = x.replace(',', '.');
   x = x.replace(/,/g, ''); return /^(\d+\.?\d*|\.\d+)$/.test(x) ? +x : NaN;
 }
-const saveNew = before => {
-  const w = W, rules = ruleList().map((x, i) => ({ id: x.id, text: x.text, followed: !!w.ticks[i] }));
-  once(async () => { await withPhotos({ account: w.acc, symbol: w.symbol, direction: w.direction, lots: w.lots, risk: w.risk, before, rules, why: '' }, v => store.addTrade(v)); W = null; S = { ...S, view: 'trades', filter: 'all', q: '', when: 'any', n: 50 }; await refresh(true); toast('Trade saved'); });
-};
+// In a lot size, 0,125 is a decimal and not a thousand.
+const lotsIn = i => /^0?,\d+$/.test(i.value.trim()) ? +i.value.trim().replace(',', '.') : typed(i);
 const step = k => { W.step = k; draw(true); };
-// A TradingView picture link saves the trade at once. Any other link is shown first, so a wrong one is not saved by mistake.
-async function pasteFirst() {
-  const w = W; let t = null;
-  try { t = (await navigator.clipboard.readText()).trim(); } catch { }
-  if (W !== w || w.step !== 'chart') return;
-  const u = t?.match(/https:\/\/\S+/)?.[0].slice(0, 500);
-  if (u && pic(u)) return saveNew(u);
-  w.link = u || ''; step('link'); const i = $('#bef'); i.focus({ preventScroll: true });
-  if (u) peek(i); else toast(t === null ? 'Press and hold the box, then choose Paste.' : 'No link is copied yet. Copy the chart link first.', 5000);
-}
-function closeTrade(k) {
-  const t = D.trades.find(x => x.id === S.id), err = (i, m) => { $('#ferr').textContent = m; i.focus({ preventScroll: true }); }, l = openPart(t), a = $('#amt'), m = typed(a); let pct = W.part || l;
-  if (W.own) { const i = $('#own'); pct = typed(i); if (!(Number.isInteger(pct) && pct > 0 && pct < l)) return err(i, l > 2 ? `Type a whole number from 1 to ${l - 1}.` : 'Type 1.'); }
-  if (!(m <= 1e12)) return err(a, 'Type the amount as a number. Type 0 for break-even.');
-  const parts = [...t.parts, { pct, money: k * round(m) || 0 }], total = round(parts.reduce((n, p) => n + p.money, 0));
-  once(async () => {
-    if (pct < l) { await store.updateTrade(t.id, { parts }); W = null; S.view = 'trades'; S.id = null; await refresh(true); toast(`${pct}% booked. ${l - pct}% is still open.`, 4000); return; }
-    await store.updateTrade(t.id, { parts: parts.length > 1 ? parts : [], money: total, r: rOf(total, t.risk), outcome: total > 0 ? 'win' : total < 0 ? 'loss' : 'even' });
-    W = null; S.view = 'done'; await refresh(true);
-  });
-}
-// Buttons inside the add and close screens.
-function act(k, v, b) {
-  if (k === 'step') step(v);
-  else if (k === 'dir') { W.direction = v; step('rules'); }
-  else if (k === 'all') { W.ticks = W.ticks.map(() => true); step('chart'); }
-  else if (k === 'paste') pasteFirst();
-  else if (k === 'nochart') saveNew('');
-  else if (k === 'pair') { $('#sym').value = v; }
-  else if (k === 'money') closeTrade(+v);
-  else if (k === 'undo') once(async () => { const t = D.trades.find(x => x.id === v); await store.updateTrade(v, { parts: t.parts.slice(0, -1) }); await refresh(); toast('Last booking removed'); });
-  else {
-    const l = openPart(D.trades.find(x => x.id === S.id)), amt = $('#amt').value;
-    if (k === 'part') { W.part = +v; W.own = false; }
-    if (k === 'own') W.own = true;
-    if (k === 'whole') { W.part = 0; W.own = false; }
-    if (k === 'partly') { W.part = [50, 25].find(n => n < l) || 1; W.own = l <= 25; }
-    draw(); $('#amt').value = amt; (W.own ? $('#own') : k === 'part' ? app.querySelector(`[data-do=part][data-v="${v}"]`) : $('#amt')).focus({ preventScroll: true });
+const wire = () => ({ side: wireSide, rules: ruleSay, chart: wireChart })[W?.step]?.();
+
+// Screen 1. The lot size wheels cover 0.01 to 999.99. Any other size, like 0.005, shows as one number.
+function lotWheel(box) {
+  const err = $('#lerr'), H = 48, on = () => Math.round(W.lots * 100), fits = v => v >= .01 && v < 1000 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+  const put = () => {
+    err.textContent = '';
+    if (!fits(W.lots)) { box.innerHTML = `<div class="wheels flat"><strong>${tidy(W.lots)}</strong><button class="pen" aria-label="Type the lot size">lot${svg(I.pen, 17)}</button></div>`; box.querySelector('.pen').onclick = box.querySelector('strong').onclick = type; return; }
+    if (!box.querySelector('.wheel')) {
+      const col = (n, p) => Array.from({ length: n }, (_, i) => `<div>${String(i).padStart(p, 0)}</div>`).join('');
+      box.innerHTML = `<div class="wheels"><div class="wheel a" tabindex="0" role="slider" aria-label="Full lots" aria-valuemin="0" aria-valuemax="999">${col(1000, 1)}</div><b>.</b><div class="wheel b" tabindex="0" role="slider" aria-label="Fraction of a lot" aria-valuemin="0" aria-valuemax="99">${col(100, 2)}</div><button class="pen" aria-label="Type the lot size">lot${svg(I.pen, 17)}</button></div>`;
+      const [a, b] = box.querySelectorAll('.wheel'); let wait;
+      // A wheel that has left the page reports 0, so it is not read any more.
+      const read = () => { if (!a.isConnected || !b.isConnected) return; const x = Math.round(a.scrollTop / H), y = Math.round(b.scrollTop / H); W.lots = Math.max(1, x * 100 + y) / 100; a.setAttribute('aria-valuenow', x); b.setAttribute('aria-valuenow', y); };
+      for (const w of [a, b]) {
+        w.addEventListener('scroll', () => { if (!w.isConnected) return; read(); clearTimeout(wait); wait = setTimeout(() => { if (a.isConnected && a.scrollTop < 2 && b.scrollTop < 2) b.scrollTop = H; }, 200); });
+        w.addEventListener('click', e => { const d = e.clientY - w.getBoundingClientRect().top; if (d < H) w.scrollBy({ top: -H, behavior: 'smooth' }); else if (d > 2 * H) w.scrollBy({ top: H, behavior: 'smooth' }); else type(); });
+        w.addEventListener('keydown', e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (e.key === 'Enter') { e.preventDefault(); type(); } if (d) { e.preventDefault(); w.scrollTop = Math.round(w.scrollTop / H + d) * H; } });
+      }
+      box.querySelector('.pen').onclick = box.querySelector('b').onclick = type;
+    }
+    const v = on(), [a, b] = box.querySelectorAll('.wheel'); a.scrollTop = Math.floor(v / 100) * H; b.scrollTop = v % 100 * H; a.setAttribute('aria-valuenow', Math.floor(v / 100)); b.setAttribute('aria-valuenow', v % 100);
+  };
+  // Tapping the blue bar opens a box in the same place. OK, Enter or tapping away saves it.
+  let form = null;
+  function type() {
+    if (form) return; form = document.createElement('form'); form.className = 'typebar'; form.noValidate = true;
+    form.innerHTML = `<input type="text" inputmode="decimal" autocomplete="off" maxlength="12" aria-label="Lot size" value="${fits(W.lots) ? W.lots.toFixed(2) : tidy(W.lots)}"><button class="btn">OK</button>`; box.firstChild.append(form);
+    const i = form.firstChild; i.focus({ preventScroll: true }); i.select();
+    form.onsubmit = e => { e.preventDefault(); e.stopPropagation(); save(true); }; i.onkeydown = e => { if (e.key === 'Escape') shut(true); };
+    form.addEventListener('focusout', e => { if (!form?.contains(e.relatedTarget)) save(); });
   }
+  function shut(back) { const x = form; form = null; x?.remove(); err.textContent = ''; if (back) box.querySelector('.pen')?.focus({ preventScroll: true }); }
+  function save(back) {
+    if (!form) return true; const i = form.firstChild; if (!i.value.trim()) { shut(back); return true; }
+    const v = lotsIn(i);
+    if (!(v > 0 && v <= 1e9)) { err.textContent = 'Type the lot size as a number, like 0.10.'; i.setAttribute('aria-invalid', 'true'); return false; }
+    W.lots = +v.toFixed(8); shut(back); put(); return true;
+  }
+  put(); return { put, save };
+}
+let first = null;
+function wireSide() {
+  const e = $('.prs'), STEP = 104, lots = lotWheel($('.lotbox')); let wait, hand = false, drag = null, moved = false;
+  const riskSay = () => { $('.riskb').innerHTML = riskText(); app.querySelectorAll('.by').forEach(b => b.disabled = !W.risk); };
+  // With three or more pairs the row goes round without an end: the list is drawn three times and the middle copy is the real one.
+  const n = () => W.names.length, copies = () => n() > 2 ? 3 : 1, at = () => Math.round(e.scrollLeft / STEP);
+  const light = p => e.querySelectorAll('.pc').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === p));
+  const go = (i, smooth) => e.scrollTo({ left: i * STEP, behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
+  const choose = p => {
+    if (!p || p === W.symbol) return; W.seen[W.symbol] = { lots: W.lots, risk: W.risk }; const was = W.seen[p] || lastOf(p);
+    W.symbol = p; if (was?.lots) W.lots = was.lots; if (was?.risk) W.risk = was.risk; lots.put(); riskSay();
+  };
+  const settle = () => {
+    if (!e.isConnected || !n() || hand || drag) return; const i = at(), p = W.names[i % n()];
+    if (copies() > 1 && Math.floor(i / n()) !== 1) { e.style.scrollSnapType = 'none'; go(i % n() + n()); e.style.scrollSnapType = ''; }
+    if (p !== W.symbol && lots.save()) choose(p);
+  };
+  const later = () => { clearTimeout(wait); wait = setTimeout(settle, 120); };
+  const show = () => {
+    const c = copies();
+    e.innerHTML = Array.from({ length: c }, (_, k) => W.names.map(p => `<button class="pc" data-p="${esc(p)}" title="${esc(p)}" ${c > 1 && k !== 1 ? 'aria-hidden="true" tabindex="-1"' : ''}><span>${esc(p)}</span></button>`).join('')).join('') || '<p class="soft">Tap + to add your pair</p>';
+    light(W.symbol); go(Math.max(0, W.names.indexOf(W.symbol)) + (c > 1 ? n() : 0)); e.querySelectorAll('.pc').forEach((b, i) => b.onclick = () => go(i, true));
+  };
+  show(); riskSay();
+  e.addEventListener('scroll', () => { const p = W?.names?.[at() % n()]; if (p && e.isConnected) light(p); later(); });
+  e.addEventListener('touchstart', () => { hand = true; }, { passive: true }); for (const k of ['touchend', 'touchcancel']) e.addEventListener(k, () => { hand = false; later(); });
+  // On a computer the row can be dragged or moved with the mouse wheel.
+  e.addEventListener('pointerdown', x => { moved = false; if (x.pointerType === 'mouse' && !x.button) drag = { x: x.clientX, l: e.scrollLeft }; });
+  e.addEventListener('pointermove', x => { if (!drag) return; if (!moved && Math.abs(x.clientX - drag.x) > 5) { moved = true; e.setPointerCapture(x.pointerId); e.classList.add('drag'); } if (moved) e.scrollLeft = drag.l + drag.x - x.clientX; });
+  for (const k of ['pointerup', 'pointercancel']) e.addEventListener(k, () => { drag = null; e.classList.remove('drag'); later(); });
+  e.addEventListener('pointerleave', () => { if (!moved) drag = null; });
+  e.addEventListener('click', x => { if (moved) { x.stopPropagation(); x.preventDefault(); moved = false; } }, true);
+  e.addEventListener('wheel', x => { if (Math.abs(x.deltaY) > Math.abs(x.deltaX) && n() > 1) { x.preventDefault(); go(at() + Math.sign(x.deltaY), true); } }, { passive: false });
+  first = {
+    risk: riskSay, ready: () => { clearTimeout(wait); hand = false; settle(); return lots.save(); },
+    add() {
+      const place = $('.pr'); if (place.querySelector('.typebar')) return; const f = document.createElement('form'); f.className = 'typebar'; f.noValidate = true;
+      f.innerHTML = '<input type="text" aria-label="New pair" placeholder="Pair, like USDJPY" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn">Add</button>'; place.append(f);
+      const i = f.firstChild; i.focus({ preventScroll: true }); let gone = false; const shut = () => { gone = true; f.remove(); };
+      const save = () => {
+        if (gone) return; const p = i.value.trim().toUpperCase(); shut(); if (!p) return;
+        if (!W.names.includes(p)) { W.names.unshift(p); try { localStorage.setItem(pairKey(), JSON.stringify([p, ...ownPairs().filter(x => x !== p)].slice(0, 12))); } catch { } }
+        choose(p); show(); $('.plus').focus({ preventScroll: true });
+      };
+      f.onsubmit = x => { x.preventDefault(); x.stopPropagation(); save(); }; i.onkeydown = x => { if (x.key === 'Escape') shut(); }; f.addEventListener('focusout', x => { if (!gone && !f.contains(x.relatedTarget)) save(); });
+    }
+  };
+}
+// One tap on − or + is 0.25% of the capital, or a round amount when the account has no capital.
+function riskStep(d) {
+  const cap = acc().capital, mag = 10 ** Math.floor(Math.log10(W.risk)), by = cap ? Math.max(.01, cap * .0025) : W.risk / mag < 2 ? mag / 4 : mag / 2, k = W.risk / by;
+  const v = round((d > 0 ? Math.floor(k + 1e-6) + 1 : Math.ceil(k - 1e-6) - 1) * by); W.risk = Math.min(cap || 1e12, v >= .01 ? v : W.risk); first.risk();
+}
+// A box that opens from below, on the same screen. It moves up when the phone's keyboard opens.
+function pop(label) {
+  const d = document.createElement('dialog'), v = window.visualViewport; d.className = 'sheet pop'; d.setAttribute('aria-label', label);
+  const fit = () => { const k = v ? innerHeight - v.height - v.offsetTop : 0; d.style.marginBottom = k > 80 ? k + 'px' : ''; d.style.maxHeight = k > 80 ? v.height + 'px' : ''; };
+  v?.addEventListener('resize', fit); v?.addEventListener('scroll', fit);
+  d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => { v?.removeEventListener('resize', fit); v?.removeEventListener('scroll', fit); d.remove(); });
+  document.body.append(d); return d;
+}
+function riskSheet(then) {
+  const cap = acc().capital, c = CUR[acc().currency].trim(), d = pop('Risk per trade'), pc = x => tidy((x / cap * 100).toFixed(2));
+  d.innerHTML = `<form novalidate><h2>How much do you risk?</h2><p class="soft">${cap ? `Your capital is ${amount(cap, acc().currency)}` : 'The money you lose if your stop loss hits.'}</p>
+    ${cap ? `<div class="quick" role="group" aria-label="Usual risk">${[.25, .5, 1, 2].map(q => { const v = round(q * cap / 100); return `<button type="button" data-q="${v}" aria-pressed="${v === W.risk}">${q}%<small>${amount(v, acc().currency)}</small></button>`; }).join('')}</div>` : ''}
+    <div class="${cap ? 'pair2' : ''}"><label class="box">${c}<input type="text" id="rm" inputmode="decimal" autocomplete="off" maxlength="14" aria-label="Risk in ${c}" value="${W.risk ? tidy(W.risk) : ''}"></label>${cap ? `<span aria-hidden="true">=</span><label class="box"><input type="text" id="rp" inputmode="decimal" autocomplete="off" maxlength="7" aria-label="Risk in percent" value="${W.risk ? pc(W.risk) : ''}">%</label>` : ''}</div>
+    ${cap ? '' : '<p class="soft">Add the capital in My accounts to also see the risk in %.</p>'}<p class="err" role="alert"></p><button class="btn wide">Done</button>${then ? '<button type="button" class="link" data-skip>Continue without risk</button>' : ''}</form>`;
+  const m = d.querySelector('#rm'), p = d.querySelector('#rp'), err = d.querySelector('.err'); let v = W.risk;
+  const mark = () => d.querySelectorAll('[data-q]').forEach(q => q.setAttribute('aria-pressed', +q.dataset.q === v));
+  m.oninput = () => { v = round(typed(m)); if (p) p.value = v > 0 ? pc(v) : ''; err.textContent = ''; mark(); };
+  if (p) p.oninput = () => { v = round(typed(p) * cap / 100); m.value = v > 0 ? tidy(v) : ''; err.textContent = ''; mark(); };
+  const save = () => { if (!(v > 0 && v <= (cap || 1e12))) { err.textContent = cap ? `Type a risk above 0, up to ${amount(cap, acc().currency)}.` : 'Type the risk as a number, like 100.'; m.focus(); return; } W.risk = v; d.close(); first.risk(); then?.(); };
+  d.querySelectorAll('[data-q]').forEach(q => q.onclick = () => { v = +q.dataset.q; save(); });
+  d.querySelector('[data-skip]')?.addEventListener('click', () => { d.close(); then(); });
+  d.querySelector('form').onsubmit = e => { e.preventDefault(); e.stopPropagation(); save(); };
+  for (const i of [m, p]) if (i) i.onfocus = () => i.select();
+  d.showModal(); if (!cap) m.focus();
+}
+
+// Screen 2. The button says how many rules are lit.
+let lit; function ruleSay() {
+  const b = $('.go'), n = W.ticks.filter(Boolean).length, l = W.ticks.length;
+  b.textContent = n === l ? l > 1 ? `Yes, all ${l}` : 'Yes, I followed it' : n ? `Next with ${n} of ${l}` : l > 1 ? 'I followed none' : 'I did not follow it'; b.classList.toggle('pale', !n); return n === l;
+}
+
+// Screen 3. The paste box is always in the frame, so pasting never opens another screen.
+const linkIn = t => (t || '').match(/https?:\/\/\S+/)?.[0].slice(0, 500) || '';
+const touch = matchMedia('(pointer:coarse)').matches, mac = /Mac/.test(navigator.platform) && !touch;
+const HOLD = touch ? 'Press and hold the box, then tap Paste.' : `Press ${mac ? 'Cmd' : 'Ctrl'} + V to paste it here.`;
+// The chart box, on the chart screen and in the close box. x keeps the link or the photo.
+function chartBox(box, x, changed) {
+  const show = focus => {
+    const src = x.shot ? x.shot.src : x.ok ? pic(x.link) : '';
+    box.innerHTML = x.shot || x.ok
+      ? `<div class="frame has">${store.preview && !x.shot ? sample(false, W?.direction) : `<img src="${esc(src)}" alt="Your chart">`}<button type="button" class="again">Change</button></div>`
+      : `<div class="frame">${svg(I.link, 38)}<b>Paste your chart link</b><span>TradingView: camera, then Copy link</span><div class="smart"><input type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="500" placeholder="Chart link" aria-label="Chart link" value="${esc(x.link)}"><button type="button" class="pst">Paste</button></div><p class="msg" role="status"></p><label class="pickp">or choose a photo<input type="file" accept="image/*" class="file"></label></div>`;
+    const q = s => box.querySelector(s), img = q('.has img');
+    if (img) img.onerror = () => { x.ok = false; if (x.shot) x.shot = null; show(); say('We could not find this chart. Copy the link again.', true); };
+    q('.again')?.addEventListener('click', () => { Object.assign(x, { link: '', shot: null, ok: false }); show(); q('.pst').focus({ preventScroll: true }); });
+    const i = q('input[type=url]'); if (i) { i.oninput = () => check(i.value); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); check(i.value, true); } }; q('.pst').onclick = read; q('.file').onchange = e => photo(e.target.files[0]); }
+    if (focus) q('.again')?.focus({ preventScroll: true }); changed();
+  };
+  const say = (t, bad) => { const m = box.querySelector('.msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } };
+  function check(t, sent) {
+    const u = linkIn(t); x.link = '';
+    if (u && pic(u)) { x.link = u; x.ok = true; return show(true); }
+    if (okUrl(u) && u) { x.link = u; say('This link has no picture. You can still save it.'); }
+    else say(u ? 'The link should start with https://' : t.trim() && (sent || t.trim().length > 7) ? 'This is not a link. Copy the chart link first.' : '', true);
+    changed();
+  }
+  const take = t => { const i = box.querySelector('input[type=url]'); if (!i) return; i.value = t.slice(0, 500); check(t, true); };
+  // Reads the link by itself where the browser allows it. If not, the box waits for a normal paste.
+  async function read() {
+    let t = null; try { t = (await navigator.clipboard.readText()).trim(); } catch { }
+    const i = box.querySelector('input[type=url]'); if (!box.isConnected || !i) return;
+    if (t) return take(t); i.focus({ preventScroll: true }); i.select(); say(t === null ? HOLD : 'Nothing is copied yet. Copy the chart link first.');
+  }
+  async function photo(f) {
+    if (!f?.type.startsWith('image/')) return;
+    try { const blob = await shrink(f); if (!box.isConnected) return; Object.assign(x, { shot: { blob, src: URL.createObjectURL(blob) }, link: '', ok: false }); show(true); }
+    catch (e) { console.error(e); say('This photo could not be opened. Try a screenshot instead.', true); }
+  }
+  box.takePaste = e => { const f = e.clipboardData?.files[0], t = e.clipboardData?.getData('text') || ''; if (x.shot || x.ok) return; if (f?.type.startsWith('image/')) { e.preventDefault(); photo(f); } else if (t) { e.preventDefault(); take(t.trim()); } };
+  show();
+}
+const wireChart = () => chartBox($('.cf'), W, () => { $('#how').textContent = W.shot || W.link ? 'Save this trade as' : 'Or save it without a chart'; });
+// An open trade keeps the chart as "before". A closed one was drawn after the trade, so it is saved as "after".
+async function saveNew(end) {
+  const w = W, chart = w.shot || w.link || '', now = day(new Date()); let id;
+  const v = { account: w.acc, symbol: w.symbol, direction: w.direction, lots: w.lots, risk: w.risk, before: end ? '' : chart, after: end ? chart : '', why: '', rules: ruleList().map((x, i) => ({ id: x.id, text: x.text, followed: !!w.ticks[i] })) };
+  if (end) Object.assign(v, { money: end.money, r: rOf(end.money, w.risk), outcome: ended(end.money) });
+  await withPhotos(v, async x => { id = await store.addTrade(x); });
+  let late = false; if (end && end.date !== now) { const at = new Date(end.date + 'T12:00').toISOString(); await store.updateTrade(id, { opened: at, closed: at }).catch(e => { console.error(e); late = true; }); }
+  W = null; S = { ...S, view: end ? 'done' : 'trades', id: end ? id : null, filter: 'all', q: '', when: 'any', n: 50 }; await reload(true); toast(late ? 'Trade saved, but with the date of today.' : 'Trade saved', late ? 5000 : 0);
+}
+const ended = m => m > 0 ? 'win' : m < 0 ? 'loss' : 'even';
+
+// The close box: one amount, then Profit or Loss. Win, loss and R come from it. t is empty when a new trade is already closed.
+function closeSheet(t) {
+  const d = pop(t ? `Close ${t.symbol} ${side(t)}` : 'Result of the trade'), left = t ? openLots(t) : 0, c = CUR[accOf(t ? t.account : W.acc).currency].trim(), now = day(new Date());
+  const x = { part: false, date: now, chart: { link: '', shot: null, ok: false }, more: false }; let sent = false;
+  const show = focus => {
+    const amt = d.querySelector('#amt')?.value || '', half = Math.floor(left * 50 + 1e-6) / 100;
+    d.innerHTML = `<form novalidate><h2>${x.part ? 'How much did you book?' : `How much did ${t && lastLots(t) || 'you'} make or lose?`}</h2><p class="soft">${esc(t ? t.symbol : W.symbol)} ${t ? side(t) : W.direction === 'long' ? 'buy' : 'sell'}</p>
+      <label class="box amt">${c}<input id="amt" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-label="Amount you made or lost" placeholder="0"></label>
+      ${x.part ? `<div class="lotq"><label for="own">Lots you closed (optional)</label><div class="box"><input id="own" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00">${left ? `<span>of ${left}</span>` : ''}${half ? '<button type="button" data-half>Half</button>' : ''}</div><p class="soft" id="stay"></p></div>` : ''}<p class="err" role="alert"></p>
+      <div class="end2"><button type="button" data-m="1">Profit</button><button type="button" class="dark" data-m="-1">Loss</button></div>
+      <div class="extra">${t ? `<button type="button" class="link" data-part>${x.part ? 'I closed the full trade' : 'I partially booked'}</button>${x.part || x.more ? '' : '<button type="button" class="link" data-after>Add after chart</button>'}` : `<label class="when"><span></span><input type="date" aria-label="Date of the trade" value="${x.date}" max="${now}"></label>`}</div>
+      ${x.more && !x.part ? '<div class="ab"></div>' : ''}</form>`;
+    const q = s => d.querySelector(s), a = q('#amt'); a.value = amt;
+    if (q('.ab')) chartBox(q('.ab'), x.chart, () => {});
+    const w = q('.when input'); if (w) { const say = () => q('.when span').textContent = x.date === now ? 'Date: today' : 'Date: ' + date(x.date + 'T12:00'); say(); w.onchange = () => { if (w.value && w.value <= now) x.date = w.value; else w.value = x.date; say(); }; w.onclick = () => { try { w.showPicker(); } catch { } }; }
+    const own = q('#own'); if (own) { const say = () => { const n = lotsIn(own); q('#stay').textContent = left && n > 0 && n < left ? `${lot(left - n)} lot stays open` : ''; q('.err').textContent = ''; }; own.oninput = say; q('[data-half]')?.addEventListener('click', () => { own.value = half; say(); }); }
+    q('[data-part]')?.addEventListener('click', () => { x.part = !x.part; show('#amt'); });
+    q('[data-after]')?.addEventListener('click', () => { x.more = true; show('.ab input'); });
+    d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => save(+b.dataset.m));
+    q('form').onsubmit = e => { e.preventDefault(); e.stopPropagation(); q('.err').textContent = 'Tap Profit or Loss.'; };
+    if (focus) q(focus)?.focus({ preventScroll: true });
+  };
+  async function save(k) {
+    const q = s => d.querySelector(s), err = (i, m) => { q('.err').textContent = m; i?.focus({ preventScroll: true }); }, a = q('#amt'), m = typed(a); let part = left; if (sent) return;
+    if (x.part) { part = q('#own').value.trim() ? lotsIn(q('#own')) : 0; if (!(part >= 0 && part <= (left || 1e9))) return err(q('#own'), part > left && left ? `Only ${left} lot is open.` : 'Type the lots as a number, or leave it empty.'); }
+    if (!(m <= 1e12)) return err(a, 'Type the amount first. Type 0 for break-even.');
+    const mine = k * round(m) || 0; sent = true; d.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      if (!t) { await saveNew({ money: mine, date: x.date }); d.close(); return; }
+      const parts = [...t.parts, { ...(part && { lots: part }), money: mine }], total = round(parts.reduce((n, p) => n + p.money, 0));
+      if (x.part && !(part && part === left)) { await store.updateTrade(t.id, { parts }); d.close(); await reload(); toast(part ? `${part} lot booked.${left ? ` ${lot(left - part)} lot is still open.` : ''}` : `${money(mine, accOf(t.account).currency)} booked. The rest is still open.`, 4000); return; }
+      const v = { parts: parts.length > 1 ? parts : [], money: total, r: rOf(total, t.risk), outcome: ended(total) }, chart = x.chart.shot || x.chart.link; if (chart && x.more) v.after = chart;
+      await withPhotos(v, y => store.updateTrade(t.id, y)); d.close(); S.view = 'done'; S.id = t.id; await reload(true);
+    } catch (e) { console.error(e); sent = false; d.querySelectorAll('button').forEach(b => b.disabled = false); err(null, e.friendly || 'Not saved. Check your internet and try again.'); }
+  }
+  show(); d.showModal(); d.querySelector('#amt').focus({ preventScroll: true });
+}
+// Buttons inside these screens.
+function act(k, v, b) {
+  if (k === 'step') { clearTimeout(lit); step(v); }
+  else if (k === 'newpair') first.add();
+  else if (k === 'risk') { if (first.ready()) riskStep(+v); }
+  else if (k === 'risktype') { if (first.ready()) riskSheet(); }
+  else if (k === 'dir') {
+    if (!first.ready()) return; if (!W.symbol) return first.add();
+    const next = () => { W.direction = v; step('rules'); }; if (W.risk) next(); else riskSheet(next);
+  }
+  else if (k === 'light') { W.ticks[+v] = !W.ticks[+v]; b.setAttribute('aria-pressed', W.ticks[+v]); clearTimeout(lit); if (ruleSay()) { const w = W; lit = setTimeout(() => { if (W === w && w.step === 'rules') step('chart'); }, 550); } }
+  else if (k === 'ruled') { clearTimeout(lit); step('chart'); }
+  else if (k === 'open') once(() => saveNew());
+  else if (k === 'closed') closeSheet();
+  else if (k === 'close') closeSheet(D.trades.find(x => x.id === v));
+  else if (k === 'undo') once(async () => { const t = D.trades.find(x => x.id === v); await store.updateTrade(v, { parts: t.parts.slice(0, -1) }); await refresh(); toast('Last booking removed'); });
 }
 
 const V = {
@@ -293,7 +499,7 @@ const V = {
   trades() {
     const mine = scope();
     return `<div class="row"><h1>My trades</h1>${mine.length ? `<div class="views" role="group" aria-label="View">${Object.entries(LAYOUT).map(([k, [l, i]]) => `<button data-layout="${k}" aria-pressed="${layout === k}" aria-label="${l}" title="${l}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">${i}</svg></button>`).join('')}</div>` : ''}</div>
-      <div class="sift">${mine.length ? `<button class="sieve" data-act="filter" aria-haspopup="dialog" aria-label="Filter by pair or date${searching() ? ', on' : ''}" title="Filter" ${searching() ? 'data-on' : ''}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>` : ''}<div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Open'], ['wins', 'Wins'], ['losses', 'Losses'], ...(mine.some(t => /^panic/.test(t.outcome || '')) ? [['panic', 'Panic exits']] : [])].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
+      <div class="sift">${mine.length ? `<button class="sieve" data-act="filter" aria-haspopup="dialog" aria-label="Filter by pair or date${searching() ? ', on' : ''}" title="Filter" ${searching() ? 'data-on' : ''}><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>` : ''}<div class="chips" role="group" aria-label="Show">${[['all', 'All'], ['wins', 'Wins'], ['losses', 'Losses'], ...(mine.some(t => /^panic/.test(t.outcome || '')) ? [['panic', 'Panic exits']] : [])].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div></div>
       <div id="found">${found()}</div>`;
   },
 
@@ -311,27 +517,14 @@ const V = {
     return ADD[W.step]();
   },
 
-  // Closing asks for one amount. Win, loss and R come from it.
-  close() {
-    const t = D.trades.find(x => x.id === S.id); if (!t || t.outcome) { S.view = 'trades'; return V.trades(); }
-    if (W?.close !== t.id) W = { close: t.id, part: 0, own: false };
-    const l = openPart(t), some = t.parts.length;
-    return `<form class="ask" id="fclose" novalidate><p class="soft">${esc(t.symbol)} ${side(t)}, ${date(t.opened)}</p><h1>How much did ${some ? `the last ${l}%` : 'you'} make or lose?</h1>
-      ${W.part ? `<div class="field"><strong id="ql">Which part did you book?</strong><div class="chips wrap" role="group" aria-labelledby="ql">${[25, 50, 75].filter(n => n < l).map(n => `<button type="button" data-do="part" data-v="${n}" aria-pressed="${!W.own && W.part === n}">${n}%</button>`).join('')}<button type="button" data-do="own" aria-pressed="${W.own}">Other</button></div>${W.own ? `<input id="own" type="text" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Percent of the full trade you booked" placeholder="Percent, example: ${Math.max(1, Math.floor(l / 3))}">` : ''}</div>` : ''}
-      <div class="amount"><span aria-hidden="true">${CUR[accOf(t.account).currency].trim()}</span><input id="amt" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-label="Amount" placeholder="0"></div>
-      <p class="err" id="ferr" role="alert"></p>
-      <div class="taps two"><button type="button" class="tap" data-do="money" data-v="1">Profit</button><button type="button" class="tap dark" data-do="money" data-v="-1">Loss</button></div>
-      ${W.part ? '<button type="button" class="link" data-do="whole">I closed the full trade</button>' : l > 1 ? '<button type="button" class="link" data-do="partly">I partially booked</button>' : ''}<button type="button" class="link" data-go="trades">Cancel</button></form>`;
-  },
-
   // What people read after a trade ends. It talks about the rules first, not the money.
   done() {
     const t = D.trades.find(x => x.id === S.id); if (!t?.outcome) { S.view = 'trades'; return V.trades(); }
     const c = accOf(t.account).currency, all = t.rules.length, n = t.rules.filter(x => x.followed).length, miss = t.rules.find(x => !x.followed), g = sign(t), every = all === 1 ? 'your rule' : `all ${all} rules`;
     const [a, b] = n === all ? g < 0 ? ['That was a good trade.', `You lost, but you followed ${every}. Losses like this are part of trading.`] : [g ? 'Well done.' : 'Good discipline.', `You followed ${every}.`]
       : ['Saved.', `You followed ${n} of ${all} rule${all > 1 ? 's' : ''}. Next time, watch this one:<br><strong>${esc(miss.text)}</strong>`];
-    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${g > 0 ? 'won' : ''}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span></div></div>
-      <button class="btn wide" data-go="trades">Done</button><button class="link" data-go="edit" data-id="${t.id}">Add after chart or a note</button></div>`;
+    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${tint(g)}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span></div></div>
+      <button class="btn wide" data-go="trades">Done</button><button class="link" data-go="edit" data-id="${t.id}">${t.after ? 'Add a note' : 'Add after chart or a note'}</button></div>`;
   },
 
   edit() {
@@ -511,7 +704,7 @@ function sheet(html) {
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 // Pair and date, opened from the small filter icon. The list behind changes straight away.
-const doneText = () => { const n = matches().length; return !searching() ? 'Done' : n ? `Show ${n} trade${n > 1 ? 's' : ''}` : 'No trades found'; };
+const doneText = () => { const n = matches().filter(t => t.outcome || S.filter === 'all').length; return !searching() ? 'Done' : n ? `Show ${n} trade${n > 1 ? 's' : ''}` : 'No trades found'; };
 function filterSheet() {
   const pairs = [...new Set(scope().map(t => t.symbol))].sort();
   sheet(`<h2>Filter trades</h2>
@@ -533,8 +726,9 @@ const TABS = [['trades', 'Trades', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 1
 function tabs(v) {
   const e = $('#tabs'); if (!v) { e.innerHTML = ''; return; }
   if (!e.firstChild) e.innerHTML = '<i aria-hidden="true"></i>' + TABS.map(([k, l, d]) => `<button data-go="${k}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${l}</button>`).join('');
-  const at = TABS.findIndex(([k]) => k === (['trade', 'close', 'done', 'edit'].includes(v) ? 'trades' : v));
+  const at = TABS.findIndex(([k]) => k === (['trade', 'done', 'edit'].includes(v) ? 'trades' : v));
   e.classList.toggle('none', at < 0); if (at >= 0) e.style.setProperty('--at', at);
+  const n = scope().filter(t => !t.outcome).length, em = e.querySelector('em') || e.querySelector('button').appendChild(document.createElement('em')); em.hidden = !n; em.textContent = n; em.setAttribute('aria-label', n + ' open');
   e.querySelectorAll('button').forEach((b, i) => i === at ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
 
@@ -545,18 +739,20 @@ function draw(focus) {
     if (!D.accounts.length && S.view !== 'name') S.view = 'account';
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
-  const v = inn ? S.view : 'login', bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'close', 'done', 'edit', 'trade', 'name', 'statement'].includes(v), first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
-  document.body.className = inn ? '' : 'login';
+  const v = inn ? S.view : 'login', adding = v === 'add' && !all() && ruleList().length > 0, bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'done', 'edit', 'trade', 'name', 'statement'].includes(v) && !adding, first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
+  document.body.className = !inn ? 'login' : adding ? 'adding' : '';
   $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], acc().capital ? amount(acc().capital, acc().currency) : ''].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   tabs(inn && D.accounts.length ? v : '');
   app.innerHTML = V[v]();
-  watchPics();
+  watchPics(); if (adding) wire();
   if (v === 'statement') stateCount();
   if (v === 'dash') graph();
   if (focus) { scrollTo(0, 0); app.focus({ preventScroll: true }); }
 }
 const refresh = async f => { D = await store.load(); draw(f); };
+// After a trade is saved, a list that does not load must not look like a trade that was not saved.
+const reload = async f => { try { await refresh(f); } catch (e) { console.error(e); S.view = 'trades'; S.id = null; draw(true); toast('Saved. The list could not load, check your internet.', 5000); } };
 let tt; const toast = (m, ms) => { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', ms || 2600); };
 const go = (view, id = null) => { W = null; S = { ...S, view, id }; draw(true); };
 // Reads lot size and risk. Both can stay empty.
@@ -607,9 +803,12 @@ document.addEventListener('change', e => {
   if (['sa', 'sw', 'sf', 'st'].includes(c.id)) return stateCount();
   if (c.id === 'when') { S.when = c.value; if (S.when === 'pick' && !S.tfrom) { S.tfrom = day(new Date(scope().at(-1).opened)); S.tto = day(new Date()); } $('#days').hidden = S.when !== 'pick'; $('#tfrom').value = $('#tto').min = S.tfrom; $('#tto').value = $('#tfrom').max = S.tto; sifted(); return; }
   if (c.id === 'tfrom' || c.id === 'tto') { S[c.id] = c.value; $('#tfrom').max = S.tto; $('#tto').min = S.tfrom; sifted(); return; }
-  if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); if (c.dataset.first && c.files[0]) { const f = c.files[0]; W.link = ''; step('link'); pickPhoto('bef', f); } if (c.name === 'rule') W.ticks[+c.value] = c.checked; });
+  if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; sifted(); } if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
-document.addEventListener('paste', e => { const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
+document.addEventListener('paste', e => {
+  // On the chart screen and in the close box, a paste anywhere goes to the chart box.
+  const d = $('dialog.pop'), box = (d || app).querySelector(d ? '.ab' : '.cf'); if (box?.takePaste && !(e.target.id === 'amt' || e.target.id === 'own')) return box.takePaste(e);
+  const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button.btn:not([type=button])'), err = m => { $('#ferr').textContent = m; };
   if (btn.disabled) return;
@@ -629,18 +828,6 @@ document.addEventListener('submit', e => {
     if (!$('#ak').checkValidity()) return err('Type the capital as a number, for example 100000.');
     const isNew = !S.id, one = !D.accounts.length;
     save(async () => { const i = await store.saveAccount({ ...(S.id ? { id: S.id } : {}), name, market: f.market.value, type: f.type.value, broker: $('#ab').value.trim(), currency: $('#ac').value, capital: cap === '' ? null : +cap }); if (isNew) S.acc = i; S.id = null; S.view = isNew ? 'rules' : 'accounts'; await refresh(true); toast(isNew ? one ? 'Account created. Now write your rules.' : 'Account created' : 'Account saved'); });
-  }
-  else if (f.id === 'fclose') err('Tap Profit or Loss.');
-  else if (f.id === 'flink') {
-    const u = chartVal('bef'); if (!u) return err('Paste your chart link, or save without a chart.');
-    if (!okUrl(u)) return err('That chart link does not look right. It should start with https://');
-    saveNew(u);
-  }
-  else if (f.id === 'fsize') {
-    const symbol = $('#sym').value.trim().toUpperCase(), v = sizeIn(err); if (!v) return;
-    if (!symbol) return err('Type the pair, for example XAUUSD.');
-    if (W.first && !v.lots && !v.risk) return err('Type your lot size and risk, or tap Skip for now.');
-    Object.assign(W, v, { symbol, first: false }); step('side');
   }
   else if (f.id === 'fedit') {
     const old = D.trades.find(t => t.id === S.id), symbol = $('#sym').value.trim().toUpperCase(), size = sizeIn(err); if (!size) return;

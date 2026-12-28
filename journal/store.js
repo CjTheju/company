@@ -86,14 +86,15 @@ const store = (() => {
     async editRule(id, text) { ok(await db.from('rules').update({ rule_text: text }).eq('id', id)); },
     async removeRule(id) { ok(await db.from('rules').update({ is_active: false }).eq('id', id)); },
     async addTrade(t) {
-      ok(await db.rpc('save_trade', {
-        p_trade: { account_id: t.account, lots: t.lots == null ? '' : String(t.lots), risk: t.risk == null ? '' : String(t.risk), symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why },
+      return ok(await db.rpc('save_trade', {
+        p_trade: { account_id: t.account, lots: t.lots == null ? '' : String(t.lots), risk: t.risk == null ? '' : String(t.risk), symbol: t.symbol, direction: t.direction, before_url: t.before, entry_note: t.why,
+          ...(t.outcome && { after_url: t.after, outcome: t.outcome, money: String(t.money), result_r: t.r == null ? '' : String(t.r) }) },
         p_rules: t.rules.map(r => ({ rule_id: r.id, rule_text: r.text, followed: r.followed }))
       }));
     },
     // Changes only the values it is given. A trade with an outcome also gets a closing time.
     async updateTrade(id, v) {
-      const name = { before: 'before_url', after: 'after_url', r: 'result_r', why: 'entry_note' }, row = Object.fromEntries(Object.entries(v).map(([k, x]) => [name[k] || k, x === '' ? null : x]));
+      const name = { before: 'before_url', after: 'after_url', r: 'result_r', why: 'entry_note', opened: 'opened_at', closed: 'closed_at' }, row = Object.fromEntries(Object.entries(v).map(([k, x]) => [name[k] || k, x === '' ? null : x]));
       if (v.outcome) row.closed_at = ok(await db.from('trades').select('closed_at').eq('id', id).single()).closed_at || new Date().toISOString();
       ok(await db.from('trades').update(row).eq('id', id));
     },
