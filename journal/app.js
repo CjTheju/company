@@ -23,10 +23,30 @@ const rOf = (m, risk) => { const x = risk ? round(m / risk) : null; return x == 
 const lot = n => +n.toFixed(8), partLots = (t, p) => p.lots ?? (p.pct ? t.lots * p.pct / 100 : NaN);
 // The lots that are still open, or 0 when that is not known, like in a trade without a lot size.
 const openLots = t => { const n = t.lots ? lot(t.parts.reduce((n, p) => n - partLots(t, p), t.lots)) : 0; return n > 0 ? n : 0; };
-const lastLots = t => t.parts.length ? openLots(t) ? `the last ${openLots(t)} lot` : 'the rest' : '';
-const sizeOf = t => [t.lots && `${t.lots} lot`, t.risk && `${amount(t.risk, accOf(t.account || S.acc).currency)} risk`].filter(Boolean).join(', ');
-const tint = n => n > 0 ? 'won' : n < 0 ? 'lost' : '';
-const partList = t => t.parts.length ? `<ul class="parts">${t.parts.map(p => `<li><span>${p.lots ? `${p.lots} lot` : p.pct ? `${p.pct}%` : 'Part'} booked</span><strong class="${tint(p.money)}">${money(p.money, accOf(t.account).currency)}</strong></li>`).join('')}</ul>` : '';
+// In the Indian market people trade a quantity. An index moves in steps of its lot, and these sizes are from December 2026.
+const STEP = { NIFTY: 65, BANKNIFTY: 30, FINNIFTY: 60, MIDCPNIFTY: 120, SENSEX: 20 };
+const isQty = id => accOf(id)?.market === 'in', unit = id => isQty(id) ? 'qty' : 'lot';
+const stepOf = s => STEP[s.toUpperCase().match(/^(NIFTY|BANKNIFTY|FINNIFTY|MIDCPNIFTY|SENSEX)(?![A-Z])/)?.[1]] || 1;
+const lastLots = t => t.parts.length ? openLots(t) ? `the last ${openLots(t)} ${unit(t.account)}` : 'the rest' : '';
+const sizeOf = t => [t.lots && `${t.lots} ${unit(t.account || S.acc)}`, t.risk && `${amount(t.risk, accOf(t.account || S.acc).currency)} risk`].filter(Boolean).join(', ');
+const tint = n => n > 0 ? 'won' : '';
+const partList = t => t.parts.length ? `<ul class="parts">${t.parts.map(p => `<li><span>${p.lots ? `${p.lots} ${unit(t.account)}` : p.pct ? `${p.pct}%` : 'Part'} booked</span><strong class="${tint(p.money)}">${money(p.money, accOf(t.account).currency)}</strong></li>`).join('')}</ul>` : '';
+// Pips come from the profit and the lot size: 1 pip on 1 lot is 10 of the pair's second currency, or 1,000 for yen. In gold, $1 is 10 pips.
+// When that currency is not the account's own, these December 2026 rates (in dollars) are used, so the pips say "about".
+const USD = { USD: 1, EUR: 1.07, GBP: 1.28, JPY: 1 / 162, CHF: 1 / .861, CAD: 1 / 1.431, AUD: .651, NZD: .54, AED: 1 / 3.6725 };
+function countPips(t) {
+  const a = accOf(t.account); if (t.money == null || !t.lots) return null;
+  if (isQty(t.account)) return { n: Math.abs(t.money) / t.lots };
+  const s = t.symbol.toUpperCase().replace(/[^A-Z]/g, ''), gold = /^(XAU|GOLD)/.test(s), q = gold ? s.match(/^XAU([A-Z]{3})/)?.[1] || 'USD' : s.slice(3, 6);
+  if (!USD[q] || !USD[a.currency] || !gold && (!USD[s.slice(0, 3)] || s.slice(0, 3) === q)) return null;
+  return { n: Math.abs(t.money) / (t.lots * (q === 'JPY' && !gold ? 1000 : 10) * USD[q] / USD[a.currency]), about: q !== a.currency };
+}
+const tidyPips = x => x && +(x.about && x.n >= 20 ? Math.round(x.n / 5) * 5 : x.n >= 100 ? Math.round(x.n) : x.n.toFixed(1));
+// Pips typed on the Edit page win over the counted ones.
+function pipText(t) {
+  const x = t.pips != null ? { n: t.pips } : countPips(t); if (!t.outcome || !x) return '';
+  const n = t.pips ?? tidyPips(x), g = sign(t); return `${x.about ? 'about ' : ''}${n && g > 0 ? '+' : n && g < 0 ? '−' : ''}${n.toLocaleString('en-US')} ${isQty(t.account) ? 'point' : 'pip'}${n === 1 ? '' : 's'}`;
+}
 const win = t => sign(t) > 0;
 const skipped = t => t.rules.some(r => !r.followed);
 const R = n => { n = Math.round(n * 100) / 100; return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + 'R'; };
@@ -85,7 +105,7 @@ try { const x = localStorage.getItem('fx-layout'); if (Object.hasOwn(LAYOUT, x))
 const side = t => t.direction === 'long' ? 'buy' : 'sell';
 const inAcc = t => all() ? `<span class="soft">${esc(accOf(t.account).name)}</span>` : '';
 // The short result: money first, then R, then only win or loss.
-const score = t => !t.outcome ? `<strong class="open">${t.parts.length && openLots(t) ? openLots(t) + ' lot open' : 'Open'}</strong>`
+const score = t => !t.outcome ? `<strong class="open">${t.parts.length && openLots(t) ? `${openLots(t)} ${unit(t.account)} open` : 'Open'}</strong>`
   : `<strong class="${tint(sign(t))}">${t.money != null ? money(t.money, accOf(t.account).currency) : t.r != null ? R(t.r) : sign(t) > 0 ? 'Win' : sign(t) < 0 ? 'Loss' : 'Even'}</strong>`;
 const second = t => t.outcome && t.money != null && t.r != null ? `<span class="soft">${R(t.r)}</span>` : '';
 const hasPic = u => u === 'sample' || (!!pic(u) && !store.preview);
@@ -110,7 +130,7 @@ const card = (t, big) => `<li class="card">
   <ul class="ticks">${t.rules.map(r => `<li>${mark(r.followed)}<span>${esc(r.text)}</span></li>`).join('')}</ul>
   ${notes(t)}${partList(t)}
   ${t.outcome
-    ? `<p class="end3"><b>${OUT[t.outcome]}</b>${results(t) ? ` <strong class="${tint(sign(t))}">${results(t)}</strong>` : ''}</p>`
+    ? `<p class="end3"><b>${OUT[t.outcome]}</b>${results(t) ? ` <strong class="${tint(sign(t))}">${results(t)}</strong>` : ''}${pipText(t) ? ` <span class="soft">${pipText(t)}</span>` : ''}</p>`
     : `<button class="btn" data-do="close" data-v="${t.id}" aria-haspopup="dialog">Close ${t.parts.length ? lastLots(t) : 'this trade'}</button>`}
   <div class="row" style="justify-content:flex-start;gap:24px"><button class="link" data-go="edit" data-id="${t.id}">Edit</button>${t.parts.length && !t.outcome ? `<button class="link" data-do="undo" data-v="${t.id}">Undo last booking</button>` : ''}<button class="link" data-del="${t.id}">Delete</button></div>
 </li>`;
@@ -199,7 +219,7 @@ function showMore(k) {
 // How long ago the trade was added. It is only shown on the card. Nothing is counted from it, because many people write the journal later.
 const ago = s => { const m = Math.max(0, Math.floor((Date.now() - new Date(s)) / 6e4)), [n, u] = m < 60 ? [m, 'minute'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : [Math.floor(m / 1440), 'day']; return n ? `Open for ${n} ${u}${n > 1 ? 's' : ''}` : 'Open now'; };
 const openCard = t => `<li class="ocard"><p><i aria-hidden="true"></i>${ago(t.opened)}${all() ? `, ${esc(accOf(t.account).name)}` : ''}</p><button class="oname" data-go="trade" data-id="${t.id}" aria-label="${esc(t.symbol)} ${side(t)}, see the trade">${esc(t.symbol)} ${side(t) === 'buy' ? 'Buy' : 'Sell'}${svg('M9 5l7 7-7 7', 18, 3)}</button>
-  <span>${t.parts.length ? `${openLots(t) ? `${openLots(t)} lot open` : 'Partly open'}, ${(n => `<strong class="${tint(n)}">${money(n, accOf(t.account).currency)}</strong>`)(round(t.parts.reduce((n, p) => n + p.money, 0)))} booked` : sizeOf(t) || date(t.opened)}</span><button class="oclose" data-do="close" data-v="${t.id}" aria-haspopup="dialog">Close trade</button></li>`;
+  <span>${t.parts.length ? `${openLots(t) ? `${openLots(t)} ${unit(t.account)} open` : 'Partly open'}, ${(n => `<strong class="${tint(n)}">${money(n, accOf(t.account).currency)}</strong>`)(round(t.parts.reduce((n, p) => n + p.money, 0)))} booked` : sizeOf(t) || date(t.opened)}</span><button class="oclose" data-do="close" data-v="${t.id}" aria-haspopup="dialog">Close trade</button></li>`;
 function found() {
   const mine = scope(), hits = matches(), list = hits.filter(t => t.outcome), live = S.filter === 'all' ? hits.filter(t => !t.outcome) : [], n = list.length + live.length;
   const count = searching() ? `<div class="row now"><p class="soft"><strong>${esc(chosen())}</strong> ${n} of ${mine.length} trade${mine.length === 1 ? '' : 's'}</p><button class="link" data-clear>Clear</button></div>` : '';
@@ -223,8 +243,8 @@ function pairNames() {
 }
 const lastOf = p => scope().find(t => t.symbol === p && (t.lots || t.risk));
 function draft() {
-  const names = pairNames(), sized = lastOf(names[0]) || scope().find(t => t.lots || t.risk);
-  return { acc: S.acc, step: 'side', names, symbol: names[0] || '', lots: sized?.lots || .1, risk: sized?.risk || null, seen: {}, direction: '', ticks: ruleList().map(() => false), link: '', shot: null };
+  const names = pairNames(), sized = lastOf(names[0]) || scope().find(t => t.lots || t.risk), last = isQty(S.acc) ? lastOf(names[0])?.lots || stepOf(names[0] || '') : sized?.lots || .1;
+  return { acc: S.acc, step: 'side', names, symbol: names[0] || '', lots: last, risk: sized?.risk || null, seen: {}, direction: '', ticks: ruleList().map(() => false), link: '', shot: null };
 }
 const svg = (d, n = 24, w = 2.4) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const I = { pen: 'M4 20l1-5L16 4l4 4L9 19z', plus: 'M12 5v14M5 12h14', tick: 'M5 12.5l4.5 4.500L19 7.500', back: 'M15 5l-7 7 7 7', link: 'M10 14a4.500 4.500 0 006.400 0l3-3A4.500 4.500 0 0013 4.600l-1 1M14 10a4.500 4.500 0 00-6.400 0l-3 3A4.500 4.500 0 0011 19.400l1-1' };
@@ -259,9 +279,25 @@ const wire = () => ({ side: wireSide, rules: ruleSay, chart: wireChart })[W?.ste
 
 // Screen 1. The lot size wheels cover 0.01 to 999.99. Any other size, like 0.005, shows as one number.
 function lotWheel(box) {
-  const err = $('#lerr'), H = 48, on = () => Math.round(W.lots * 100), fits = v => v >= .01 && v < 1000 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+  const err = $('#lerr'), H = 48, qty = isQty(W.acc), on = () => Math.round(W.lots * 100), fits = v => v >= .01 && v < 1000 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+  // One wheel for a quantity. It rolls one lot at a time for an index and one by one for a stock.
+  const putQty = () => {
+    const k = stepOf(W.symbol), n = k > 1 ? 200 : 999, at = W.lots / k - 1; box.k ??= 0;
+    if (!Number.isInteger(at) || at < 0 || at >= n) { box.k = 0; box.innerHTML = `<div class="wheels flat"><strong>${tidy(W.lots)}</strong><button class="pen" aria-label="Type the quantity">qty${svg(I.pen, 17)}</button></div>`; box.querySelector('.pen').onclick = box.querySelector('strong').onclick = type; return; }
+    if (box.k !== k) {
+      box.k = k;
+      box.innerHTML = `<div class="wheels one">${k > 1 ? '<span class="nl"></span>' : ''}<div class="wheel" tabindex="0" role="slider" aria-label="Quantity" aria-valuemin="${k}" aria-valuemax="${n * k}">${Array.from({ length: n }, (_, i) => `<div>${(i + 1) * k}</div>`).join('')}</div><button class="pen" aria-label="Type the quantity">qty${svg(I.pen, 17)}</button></div>`;
+      const w = box.querySelector('.wheel'); w.addEventListener('scroll', () => { if (w.isConnected) { W.lots = (Math.min(n - 1, Math.round(w.scrollTop / H)) + 1) * k; count(w, k); } }); roll(w); box.querySelector('.pen').onclick = type;
+    }
+    const w = box.querySelector('.wheel'); w.scrollTop = at * H; count(w, k);
+  };
+  const count = (w, k) => { const x = box.querySelector('.nl'), l = W.lots / k; w.setAttribute('aria-valuenow', W.lots); if (x) x.textContent = `${l} lot${l > 1 ? 's' : ''}`; };
+  const roll = w => {
+    w.addEventListener('click', e => { const d = e.clientY - w.getBoundingClientRect().top; if (d < H) w.scrollBy({ top: -H, behavior: 'smooth' }); else if (d > 2 * H) w.scrollBy({ top: H, behavior: 'smooth' }); else type(); });
+    w.addEventListener('keydown', e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (e.key === 'Enter') { e.preventDefault(); type(); } if (d) { e.preventDefault(); w.scrollTop = Math.round(w.scrollTop / H + d) * H; } });
+  };
   const put = () => {
-    err.textContent = '';
+    err.textContent = ''; if (qty) return putQty();
     if (!fits(W.lots)) { box.innerHTML = `<div class="wheels flat"><strong>${tidy(W.lots)}</strong><button class="pen" aria-label="Type the lot size">lot${svg(I.pen, 17)}</button></div>`; box.querySelector('.pen').onclick = box.querySelector('strong').onclick = type; return; }
     if (!box.querySelector('.wheel')) {
       const col = (n, p) => Array.from({ length: n }, (_, i) => `<div>${String(i).padStart(p, 0)}</div>`).join('');
@@ -271,8 +307,7 @@ function lotWheel(box) {
       const read = () => { if (!a.isConnected || !b.isConnected) return; const x = Math.round(a.scrollTop / H), y = Math.round(b.scrollTop / H); W.lots = Math.max(1, x * 100 + y) / 100; a.setAttribute('aria-valuenow', x); b.setAttribute('aria-valuenow', y); };
       for (const w of [a, b]) {
         w.addEventListener('scroll', () => { if (!w.isConnected) return; read(); clearTimeout(wait); wait = setTimeout(() => { if (a.isConnected && a.scrollTop < 2 && b.scrollTop < 2) b.scrollTop = H; }, 200); });
-        w.addEventListener('click', e => { const d = e.clientY - w.getBoundingClientRect().top; if (d < H) w.scrollBy({ top: -H, behavior: 'smooth' }); else if (d > 2 * H) w.scrollBy({ top: H, behavior: 'smooth' }); else type(); });
-        w.addEventListener('keydown', e => { const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (e.key === 'Enter') { e.preventDefault(); type(); } if (d) { e.preventDefault(); w.scrollTop = Math.round(w.scrollTop / H + d) * H; } });
+        roll(w);
       }
       box.querySelector('.pen').onclick = box.querySelector('b').onclick = type;
     }
@@ -282,7 +317,7 @@ function lotWheel(box) {
   let form = null;
   function type() {
     if (form) return; form = document.createElement('form'); form.className = 'typebar'; form.noValidate = true;
-    form.innerHTML = `<input type="text" inputmode="decimal" autocomplete="off" maxlength="12" aria-label="Lot size" value="${fits(W.lots) ? W.lots.toFixed(2) : tidy(W.lots)}"><button class="btn">OK</button>`; box.firstChild.append(form);
+    form.innerHTML = `<input type="text" inputmode="decimal" autocomplete="off" maxlength="12" aria-label="${qty ? 'Quantity' : 'Lot size'}" value="${!qty && fits(W.lots) ? W.lots.toFixed(2) : tidy(W.lots)}"><button class="btn">OK</button>`; box.firstChild.append(form);
     const i = form.firstChild; i.focus({ preventScroll: true }); i.select();
     form.onsubmit = e => { e.preventDefault(); e.stopPropagation(); save(true); }; i.onkeydown = e => { if (e.key === 'Escape') shut(true); };
     form.addEventListener('focusout', e => { if (!form?.contains(e.relatedTarget)) save(); });
@@ -291,7 +326,7 @@ function lotWheel(box) {
   function save(back) {
     if (!form) return true; const i = form.firstChild; if (!i.value.trim()) { shut(back); return true; }
     const v = lotsIn(i);
-    if (!(v > 0 && v <= 1e9)) { err.textContent = 'Type the lot size as a number, like 0.10.'; i.setAttribute('aria-invalid', 'true'); return false; }
+    if (!(v > 0 && v <= 1e9 && (!qty || Number.isInteger(v)))) { err.textContent = qty ? 'Type the quantity as a whole number, like 65.' : 'Type the lot size as a number, like 0.10.'; i.setAttribute('aria-invalid', 'true'); return false; }
     W.lots = +v.toFixed(8); shut(back); put(); return true;
   }
   put(); return { put, save };
@@ -306,7 +341,7 @@ function wireSide() {
   const go = (i, smooth) => e.scrollTo({ left: i * STEP, behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'auto' });
   const choose = p => {
     if (!p || p === W.symbol) return; W.seen[W.symbol] = { lots: W.lots, risk: W.risk }; const was = W.seen[p] || lastOf(p);
-    W.symbol = p; if (was?.lots) W.lots = was.lots; if (was?.risk) W.risk = was.risk; lots.put(); riskSay();
+    W.symbol = p; if (was?.lots) W.lots = was.lots; else if (isQty(W.acc)) W.lots = stepOf(p); if (was?.risk) W.risk = was.risk; lots.put(); riskSay();
   };
   const settle = () => {
     if (!e.isConnected || !n() || hand || drag) return; const i = at(), p = W.names[i % n()];
@@ -435,21 +470,21 @@ const ended = m => m > 0 ? 'win' : m < 0 ? 'loss' : 'even';
 
 // The close box: one amount, then Profit or Loss. Win, loss and R come from it. t is empty when a new trade is already closed.
 function closeSheet(t) {
-  const d = pop(t ? `Close ${t.symbol} ${side(t)}` : 'Result of the trade'), left = t ? openLots(t) : 0, c = CUR[accOf(t ? t.account : W.acc).currency].trim(), now = day(new Date());
+  const d = pop(t ? `Close ${t.symbol} ${side(t)}` : 'Result of the trade'), left = t ? openLots(t) : 0, u = unit(t ? t.account : W.acc), qty = u === 'qty', k = stepOf(t ? t.symbol : W.symbol), c = CUR[accOf(t ? t.account : W.acc).currency].trim(), now = day(new Date());
   const x = { part: false, date: now, chart: { link: '', shot: null, ok: false }, more: false }; let sent = false;
   const show = focus => {
-    const amt = d.querySelector('#amt')?.value || '', half = Math.floor(left * 50 + 1e-6) / 100;
-    d.innerHTML = `<form novalidate><h2>${x.part ? 'How much did you book?' : `How much did ${t && lastLots(t) || 'you'} make or lose?`}</h2><p class="soft">${esc(t ? t.symbol : W.symbol)} ${t ? side(t) : W.direction === 'long' ? 'buy' : 'sell'}</p>
-      <label class="box amt">${c}<input id="amt" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-label="Amount you made or lost" placeholder="0"></label>
-      ${x.part ? `<div class="lotq"><label for="own">Lots you closed (optional)</label><div class="box"><input id="own" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00">${left ? `<span>of ${left}</span>` : ''}${half ? '<button type="button" data-half>Half</button>' : ''}</div><p class="soft" id="stay"></p></div>` : ''}<p class="err" role="alert"></p>
+    const amt = d.querySelector('#amt')?.value || '', half = qty ? Math.floor(left / 2 / k) * k : Math.floor(left * 50 + 1e-6) / 100;
+    d.innerHTML = `<form novalidate><h2>${x.part ? 'What did you book?' : `How much did ${t && lastLots(t) || 'you'} make or lose?`}</h2><p class="soft">${esc(t ? t.symbol : W.symbol)} ${t ? side(t) : W.direction === 'long' ? 'buy' : 'sell'}</p>
+      ${x.part ? `<div class="lotq"><label for="own">${qty ? 'Quantity' : 'Lots'} you closed</label><div class="box amt"><input id="own" type="text" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="${qty ? 0 : '0.00'}">${left ? `<span>of ${left}</span>` : ''}${half ? '<button type="button" data-half>Half</button>' : ''}</div><p class="soft" id="stay"></p></div><label for="amt" class="lotl">Money on ${qty ? 'this quantity' : 'these lots'}</label>` : ''}
+      <label class="box amt">${c}<input id="amt" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-label="Amount you made or lost" placeholder="0"></label><p class="err" role="alert"></p>
       <div class="end2"><button type="button" data-m="1">Profit</button><button type="button" class="dark" data-m="-1">Loss</button></div>
       <div class="extra">${t ? `<button type="button" class="link" data-part>${x.part ? 'I closed the full trade' : 'I partially booked'}</button>${x.part || x.more ? '' : '<button type="button" class="link" data-after>Add after chart</button>'}` : `<label class="when"><span></span><input type="date" aria-label="Date of the trade" value="${x.date}" max="${now}"></label>`}</div>
       ${x.more && !x.part ? '<div class="ab"></div>' : ''}</form>`;
     const q = s => d.querySelector(s), a = q('#amt'); a.value = amt;
     if (q('.ab')) chartBox(q('.ab'), x.chart, () => {});
     const w = q('.when input'); if (w) { const say = () => q('.when span').textContent = x.date === now ? 'Date: today' : 'Date: ' + date(x.date + 'T12:00'); say(); w.onchange = () => { if (w.value && w.value <= now) x.date = w.value; else w.value = x.date; say(); }; w.onclick = () => { try { w.showPicker(); } catch { } }; }
-    const own = q('#own'); if (own) { const say = () => { const n = lotsIn(own); q('#stay').textContent = left && n > 0 && n < left ? `${lot(left - n)} lot stays open` : ''; q('.err').textContent = ''; }; own.oninput = say; q('[data-half]')?.addEventListener('click', () => { own.value = half; say(); }); }
-    q('[data-part]')?.addEventListener('click', () => { x.part = !x.part; show('#amt'); });
+    const own = q('#own'); if (own) { const say = () => { const n = lotsIn(own); q('#stay').textContent = left && n > 0 && n < left ? `${lot(left - n)} ${u} stays open` : ''; q('.err').textContent = ''; }; own.oninput = say; q('[data-half]')?.addEventListener('click', () => { own.value = half; say(); a.focus({ preventScroll: true }); }); }
+    q('[data-part]')?.addEventListener('click', () => { x.part = !x.part; show(x.part ? '#own' : '#amt'); });
     q('[data-after]')?.addEventListener('click', () => { x.more = true; show('.ab input'); });
     d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => save(+b.dataset.m));
     q('form').onsubmit = e => { e.preventDefault(); e.stopPropagation(); q('.err').textContent = 'Tap Profit or Loss.'; };
@@ -457,13 +492,13 @@ function closeSheet(t) {
   };
   async function save(k) {
     const q = s => d.querySelector(s), err = (i, m) => { q('.err').textContent = m; i?.focus({ preventScroll: true }); }, a = q('#amt'), m = typed(a); let part = left; if (sent) return;
-    if (x.part) { part = q('#own').value.trim() ? lotsIn(q('#own')) : 0; if (!(part >= 0 && part <= (left || 1e9))) return err(q('#own'), part > left && left ? `Only ${left} lot is open.` : 'Type the lots as a number, or leave it empty.'); }
+    if (x.part) { part = lotsIn(q('#own')); if (!(part > 0 && part <= (left || 1e9) && (!qty || Number.isInteger(part)))) return err(q('#own'), part > left && left ? `Only ${left} ${u} is open.` : qty ? 'Type the quantity you closed.' : 'Type how many lots you closed.'); }
     if (!(m <= 1e12)) return err(a, 'Type the amount first. Type 0 for break-even.');
     const mine = k * round(m) || 0; sent = true; d.querySelectorAll('button').forEach(b => b.disabled = true);
     try {
       if (!t) { await saveNew({ money: mine, date: x.date }); d.close(); return; }
       const parts = [...t.parts, { ...(part && { lots: part }), money: mine }], total = round(parts.reduce((n, p) => n + p.money, 0));
-      if (x.part && !(part && part === left)) { await store.updateTrade(t.id, { parts }); d.close(); await reload(); toast(part ? `${part} lot booked.${left ? ` ${lot(left - part)} lot is still open.` : ''}` : `${money(mine, accOf(t.account).currency)} booked. The rest is still open.`, 4000); return; }
+      if (x.part && part !== left) { await store.updateTrade(t.id, { parts }); d.close(); await reload(); toast(`${part} ${u} booked.${left ? ` ${lot(left - part)} ${u} is still open.` : ''}`, 4000); return; }
       const v = { parts: parts.length > 1 ? parts : [], money: total, r: rOf(total, t.risk), outcome: ended(total) }, chart = x.chart.shot || x.chart.link; if (chart && x.more) v.after = chart;
       await withPhotos(v, y => store.updateTrade(t.id, y)); d.close(); S.view = 'done'; S.id = t.id; await reload(true);
     } catch (e) { console.error(e); sent = false; d.querySelectorAll('button').forEach(b => b.disabled = false); err(null, e.friendly || 'Not saved. Check your internet and try again.'); }
@@ -523,7 +558,7 @@ const V = {
     const c = accOf(t.account).currency, all = t.rules.length, n = t.rules.filter(x => x.followed).length, miss = t.rules.find(x => !x.followed), g = sign(t), every = all === 1 ? 'your rule' : `all ${all} rules`;
     const [a, b] = n === all ? g < 0 ? ['That was a good trade.', `You lost, but you followed ${every}. Losses like this are part of trading.`] : [g ? 'Well done.' : 'Good discipline.', `You followed ${every}.`]
       : ['Saved.', `You followed ${n} of ${all} rule${all > 1 ? 's' : ''}. Next time, watch this one:<br><strong>${esc(miss.text)}</strong>`];
-    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${tint(g)}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span></div></div>
+    return `<div class="ask"><div class="after"><div class="badge" aria-hidden="true">${n}/${all}</div><h1>${a}</h1><p>${b}</p><div class="card"><strong class="total ${tint(g)}">${money(t.money ?? 0, c)}</strong><span class="soft">${g ? t.r != null ? `${R(t.r)}, your risk was ${amount(t.risk, c)}` : 'Add your risk to see this in R' : 'Break-even'}</span>${pipText(t) ? `<span class="soft">${pipText(t)}</span>` : ''}</div></div>
       <button class="btn wide" data-go="trades">Done</button><button class="link" data-go="edit" data-id="${t.id}">${t.after ? 'Add a note' : 'Add after chart or a note'}</button></div>`;
   },
 
@@ -533,8 +568,9 @@ const V = {
     return `<h1>Edit trade</h1><p class="soft">${date(t.opened)}${t.outcome ? ', ' + results(t) : ''}</p><form id="fedit" style="display:grid;gap:24px" novalidate>
       <div class="field"><label for="sym">Pair</label><input id="sym" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(t.symbol)}"></div>
       <fieldset><legend style="margin-bottom:7px">Direction</legend><div class="pick two">${[['long', 'Buy'], ['short', 'Sell']].map(([k, l]) => `<label class="opt"><input type="radio" name="dir" value="${k}" ${t.direction === k ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
-      <div class="two">${num('lots', 'Lot size', t.lots, 'min="0"')}${num('risk', `Risk in ${c}`, t.risk, 'min="0"')}</div>
-      ${t.outcome ? num('mm', `Result in ${c}`, t.money, '', `Profit: type 250. Loss: type -250.${t.parts.length ? ' If you change this, your partial bookings are removed.' : ''}`) : ''}
+      <div class="two">${num('lots', isQty(t.account) ? 'Quantity' : 'Lot size', t.lots, 'min="0"')}${num('risk', `Risk in ${c}`, t.risk, 'min="0"')}</div>
+      ${t.outcome ? num('mm', `Result in ${c}`, t.money, '', `Profit: type 250. Loss: type -250.${t.parts.length ? ' If you change this, your partial bookings are removed.' : ''}`) + num('pips', isQty(t.account) ? 'Points' : 'Pips', t.pips ?? tidyPips(countPips(t)), 'min="0"', 'Counted from the result. If your real number is different, type it here.') : ''}
+      <fieldset><legend style="margin-bottom:7px">Rules you followed</legend><div class="pick">${t.rules.map((r, i) => `<label class="opt"><input type="checkbox" name="rule" value="${i}" ${r.followed ? 'checked' : ''}>${esc(r.text)}</label>`).join('')}</div></fieldset>
       ${chartField('bef', 'Chart before entry', t.before)}
       ${t.outcome ? chartField('aft', 'Chart after exit', t.after) : ''}
       ${area('why', 'Why did you take this trade?', t.why, 'What you saw on the chart')}
@@ -758,7 +794,7 @@ const go = (view, id = null) => { W = null; S = { ...S, view, id }; draw(true); 
 // Reads lot size and risk. Both can stay empty.
 function sizeIn(err) {
   const [a, b] = [$('#lots'), $('#risk')], ok = i => i.checkValidity() && (i.value === '' || (+i.value > 0 && +i.value <= 1e9));
-  if (!ok(a)) return err('Type the lot size as a number, for example 0.10.'); if (!ok(b)) return err('Type the risk as a number, for example 100.');
+  if (!ok(a)) return err(isQty(D.trades.find(x => x.id === S.id)?.account) ? 'Type the quantity as a number, for example 65.' : 'Type the lot size as a number, for example 0.10.'); if (!ok(b)) return err('Type the risk as a number, for example 100.');
   return { lots: +a.value || null, risk: +b.value || null };
 }
 const okUrl = u => !u || typeof u === 'object' || isPhoto(u) || /^https:\/\/\S+\.\S+/.test(u);
@@ -841,7 +877,11 @@ document.addEventListener('submit', e => {
       // An R typed by hand on an older trade stays, unless it no longer fits the money.
       v.r = m != null && v.risk ? rOf(m, v.risk) : old.risk || (m != null && old.r != null && Math.sign(m) !== Math.sign(old.r)) ? null : old.r;
       if (!same) v.parts = [];
+      // Pips that nobody changed stay counted, so they follow a new result or lot size.
+      const p = $('#pips'); if (!p.checkValidity() || +p.value > 1e7) return err('Type the pips as a number, for example 100.');
+      if (p.value !== p.defaultValue) v.pips = p.value === '' ? null : +p.value;
     }
+    const kept = old.rules.map((r, i) => ({ ...r, followed: f.querySelector(`[name=rule][value="${i}"]`).checked })); if (kept.some((r, i) => r.followed !== old.rules[i].followed)) v.rules = kept;
     for (const [k, l] of [['before', 'before'], ['after', 'after']]) if (k in v) { if (!v[k] && old[k] === 'sample') v[k] = 'sample'; if (v[k] !== old[k] && !okUrl(v[k])) return err(`The ${l} link does not look right. It should start with https://`); }
     save(async () => { await withPhotos(v, x => store.updateTrade(old.id, x)); const gone = [old.before, old.after].filter(u => isPhoto(u) && u !== v.before && u !== (v.after ?? old.after)); if (gone.length) await store.dropPhotos(gone).catch(() => {}); S.view = 'trades'; await refresh(true); toast('Trade saved'); });
   }

@@ -11,7 +11,7 @@ const store = (() => {
   async function everyTrade() {
     const list = [];
     for (;;) {
-      const part = ok(await db.from('trades').select('*,trade_rules(rule_text,followed)').order('opened_at', { ascending: false }).order('id').range(list.length, list.length + 999));
+      const part = ok(await db.from('trades').select('*,trade_rules(id,rule_id,rule_text,followed)').order('opened_at', { ascending: false }).order('id').range(list.length, list.length + 999));
       list.push(...part); if (part.length < 1000) return list;
     }
   }
@@ -51,14 +51,16 @@ const store = (() => {
         const { data } = await box.createSignedUrls(need.slice(i, i + 200).map(u => u.slice(6)), 86400);
         (data || []).forEach(x => { if (x.signedUrl) urls.set('photo:' + x.path, x.signedUrl); });
       }
+      // The database gives a trade's rules in any order, so they follow the order of the rule list.
+      const spot = new Map(rules.map((r, i) => [r.id, i])), place = r => spot.get(r.rule_id) ?? 999;
       return {
         accounts: accounts.map(x => ({ ...x, broker: x.broker || '', capital: x.capital == null ? null : +x.capital })),
         rules: rules.map(r => ({ id: r.id, account: r.account_id, text: r.rule_text })),
         trades: trades.map(t => ({
           id: t.id, account: t.account_id, symbol: t.symbol, direction: t.direction, before: t.before_url || '', after: t.after_url || '',
           outcome: t.outcome, r: t.result_r == null ? null : +t.result_r, why: t.entry_note || '', note: t.note || '', opened: t.opened_at, closed: t.closed_at, money: t.money == null ? null : +t.money,
-          lots: t.lots == null ? null : +t.lots, risk: t.risk == null ? null : +t.risk, parts: t.parts || [],
-          rules: t.trade_rules.map(r => ({ text: r.rule_text, followed: r.followed }))
+          lots: t.lots == null ? null : +t.lots, risk: t.risk == null ? null : +t.risk, parts: t.parts || [], pips: t.pips == null ? null : +t.pips,
+          rules: t.trade_rules.sort((x, y) => place(x) - place(y)).map(r => ({ id: r.id, text: r.rule_text, followed: r.followed }))
         }))
       };
     },
@@ -93,7 +95,8 @@ const store = (() => {
       }));
     },
     // Changes only the values it is given. A trade with an outcome also gets a closing time.
-    async updateTrade(id, v) {
+    async updateTrade(id, { rules, ...v }) {
+      for (const kept of rules ? [true, false] : []) { const ids = rules.filter(r => r.followed === kept).map(r => r.id); if (ids.length) ok(await db.from('trade_rules').update({ followed: kept }).in('id', ids)); }
       const name = { before: 'before_url', after: 'after_url', r: 'result_r', why: 'entry_note', opened: 'opened_at', closed: 'closed_at' }, row = Object.fromEntries(Object.entries(v).map(([k, x]) => [name[k] || k, x === '' ? null : x]));
       if (v.outcome) row.closed_at = ok(await db.from('trades').select('closed_at').eq('id', id).single()).closed_at || new Date().toISOString();
       ok(await db.from('trades').update(row).eq('id', id));
