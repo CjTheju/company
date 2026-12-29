@@ -413,27 +413,40 @@ function riskSheet(then) {
   d.showModal(); if (!cap) m.focus();
 }
 
-// Suggestion box. Opens over any screen, so a trade that is half typed stays as it is.
-const KIND = { mistake: 'Something is wrong', idea: 'I have an idea' }, BUBBLE = 'M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 9h8M8 12.500h5';
+// Suggestion box: a round button floats on the page and opens a small chat box above it.
+// It is not a modal, so people can still look at the mistake on the page while they write.
+const KIND = { mistake: 'Mistake', idea: 'New idea' }, BUBBLE = 'M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2zM8 9h8M8 12.500h5';
 const tip = { kind: 'mistake', body: '' };
-function tipSheet() {
-  const d = pop('Suggestion box');
-  d.innerHTML = `<form id="ftip" novalidate><h2>Suggestion box</h2><p class="soft">Found a mistake or want something better? Tell us.</p>
-    <div class="tipk" role="group" aria-label="What is it about?">${Object.entries(KIND).map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${tip.kind === k}">${l}</button>`).join('')}</div>
-    <textarea id="tipt" maxlength="1000" rows="5" aria-label="Your suggestion">${esc(tip.body)}</textarea>
-    <p class="err" role="alert"></p><button class="btn wide">Send</button><p class="soft tipn">We see your name and email with this, so we can reply. We do not see your trades.</p></form>`;
+const ball = document.createElement('button'); ball.id = 'ball'; ball.dataset.act = 'tip'; ball.hidden = true;
+ball.setAttribute('aria-label', 'Suggestion box'); ball.setAttribute('aria-expanded', 'false'); ball.innerHTML = svg(BUBBLE, 26, 2.2); document.body.append(ball);
+let chat; function tipBox() {
+  if (chat) return chat.shut();
+  const d = chat = document.createElement('div'), v = window.visualViewport; d.className = 'chat'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Suggestion box');
+  d.innerHTML = `<div class="ctop"><h2>Tell us anything</h2><p>We read every message.</p><button type="button" class="cx" aria-label="Close">${svg('M6 6l12 12M18 6L6 18', 20)}</button></div>
+    <form novalidate><div class="tipk" role="group" aria-label="What is it about?">${Object.entries(KIND).map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${tip.kind === k}">${l}</button>`).join('')}</div>
+    <textarea id="tipt" maxlength="1000" aria-label="Your suggestion">${esc(tip.body)}</textarea>
+    <p class="err" role="alert"></p><button class="btn wide">Send</button><p class="soft tipn">We see your name and email with this, not your trades.</p></form>`;
+  // Moves up when the phone's keyboard opens.
+  const fit = () => { const k = v ? innerHeight - v.height - v.offsetTop : 0; d.style.bottom = k > 80 ? k + 8 + 'px' : ''; d.style.maxHeight = k > 80 ? v.height - 16 + 'px' : ''; };
+  const esck = e => { if (e.key === 'Escape' && !$('dialog[open]')) d.shut(); };
+  d.shut = () => { chat = null; d.remove(); v?.removeEventListener('resize', fit); v?.removeEventListener('scroll', fit); removeEventListener('keydown', esck); ball.setAttribute('aria-expanded', 'false'); if (!ball.hidden) ball.focus({ preventScroll: true }); };
+  v?.addEventListener('resize', fit); v?.addEventListener('scroll', fit); addEventListener('keydown', esck);
   const t = d.querySelector('textarea'), err = d.querySelector('.err'), b = d.querySelector('.btn');
-  const hint = () => { t.placeholder = tip.kind === 'mistake' ? 'What went wrong, and on which page?' : 'What should we add or change?'; }; hint();
+  const hint = () => { t.placeholder = tip.kind === 'mistake' ? 'What went wrong?' : 'What should we add or change?'; }; hint();
+  d.querySelector('.cx').onclick = () => d.shut();
   d.querySelectorAll('[data-k]').forEach(k => k.onclick = () => { tip.kind = k.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === k)); hint(); t.focus(); });
   t.oninput = () => { tip.body = t.value; err.textContent = ''; };
   d.querySelector('form').onsubmit = async e => {
     e.preventDefault(); e.stopPropagation(); if (b.disabled) return;
     const body = t.value.trim(); if (body.length < 3) { err.textContent = 'Write a few words first.'; t.focus(); return; }
-    b.disabled = true; b.textContent = 'Sending...';
-    try { await store.suggest({ kind: tip.kind, body, page: S.view }); tip.body = ''; d.close(); toast('Thank you. We got your suggestion.', 4000); loadTips(); }
-    catch (x) { console.error(x); err.textContent = x.friendly || 'Not sent. Check your internet and try again.'; b.disabled = false; b.textContent = 'Send'; }
+    b.disabled = true; b.textContent = 'Sending...'; t.readOnly = true;
+    try {
+      await store.suggest({ kind: tip.kind, body, page: S.view }); tip.body = ''; loadTips();
+      d.querySelector('form').outerHTML = `<div class="thanks" role="status">${svg(I.tick, 34)}<h2>Thank you</h2><p class="soft">We got your suggestion.</p></div>`; if (chat === d) d.querySelector('.cx').focus();
+    }
+    catch (x) { console.error(x); err.textContent = x.friendly || 'Not sent. Check your internet and try again.'; b.disabled = false; b.textContent = 'Send'; t.readOnly = false; }
   };
-  d.showModal(); t.focus();
+  document.body.append(d); ball.setAttribute('aria-expanded', 'true'); t.focus({ preventScroll: true });
 }
 // The inbox is for the owner's login only. The database checks this too.
 let tips = null, tipsOld = false;
@@ -822,8 +835,8 @@ function draw(focus) {
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
   const v = inn ? S.view : 'login', adding = v === 'add' && !all() && ruleList().length > 0, bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'done', 'edit', 'trade', 'name', 'statement', 'inbox'].includes(v) && !adding, first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
-  document.body.className = !inn ? 'login' : adding ? 'adding' : '';
-  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="tipb" data-act="tip" aria-haspopup="dialog" aria-label="Suggestion box" title="Suggestion box">' + svg(BUBBLE, 22, 2.2) + '</button><button class="me" data-act="me" aria-haspopup="dialog"' + (store.owner && newTips() ? ' data-new' : '') + '><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
+  document.body.className = !inn ? 'login' : adding ? 'adding' : 'ball'; ball.hidden = !inn || adding; if (!inn) chat?.shut();
+  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"' + (store.owner && newTips() ? ' data-new' : '') + '><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], equityText(acc())].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   tabs(inn && D.accounts.length ? v : '');
   app.innerHTML = V[v]();
@@ -870,7 +883,7 @@ document.addEventListener('click', e => {
   }
   else if (d.act === 'filter') filterSheet();
   else if (d.act === 'me') meSheet();
-  else if (d.act === 'tip') tipSheet();
+  else if (d.act === 'tip') tipBox();
   else if (d.act === 'tips') loadTips();
   else if (d.tips) { tipsOld = d.tips === '1'; draw(); $(`[data-tips="${d.tips}"]`).focus(); }
   else if (d.tip) run(async () => { const x = tips.find(x => x.id === d.tip), done = !x.done; b.disabled = true; try { await store.markSuggestion(x.id, done); x.done = done; } finally { b.disabled = false; } draw(); app.focus({ preventScroll: true }); toast(done ? 'Marked as done' : 'Moved back to new'); });
@@ -892,6 +905,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'from' || e.target.id === 'to') { S[e.target.id] = e.target.value; const i = e.target.id; draw(); $('#' + i).focus(); return; } if (e.target.dataset.photo) pickPhoto(e.target.dataset.photo, e.target.files[0]); });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; sifted(); } if (e.target.id === 'bef' || e.target.id === 'aft') peek(e.target); });
 document.addEventListener('paste', e => {
+  if (e.target.closest?.('.chat')) return;
   // On the chart screen and in the close box, a paste anywhere goes to the chart box.
   const d = $('dialog.pop'), box = (d || app).querySelector(d ? '.ab' : '.cf'); if (box?.takePaste && !(e.target.id === 'amt' || e.target.id === 'own')) return box.takePaste(e);
   const f = e.clipboardData?.files[0]; if ((e.target.id === 'bef' || e.target.id === 'aft') && f?.type.startsWith('image/')) { e.preventDefault(); pickPhoto(e.target.id, f); } });
