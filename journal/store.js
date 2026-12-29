@@ -3,6 +3,8 @@
 const store = (() => {
   const db = supabase.createClient('https://cteepaespxayzwmooyfd.supabase.co', 'sb_publishable_f3HPvuKU0u_7K4PWvwDIYQ_3KiIeCny');
   const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const FORM = { id: '1FAIpQLSdLJTkF2yBH-9qmKVj-0XZUnC02fzubBwf_TCiEZasjuf5EKQ', name: 'entry.1848375314', email: 'entry.925104721', type: 'entry.624770023', message: 'entry.1477521335' };
+  const TYPE = { mistake: 'Mistakes', idea: 'New Idea' };
   const urls = new Map(), box = db.storage.from('charts');
   // Only the parts of the Google profile that the page needs.
   // A name chosen in the journal has its own field, because each Google login writes the Google name again.
@@ -17,8 +19,6 @@ const store = (() => {
   }
   const s = {
     user: null,
-    // Shows the suggestions inbox. The database refuses everyone else, whatever the page says.
-    get owner() { return s.user?.email.toLowerCase() === 'fxpertslearning@gmail.com'; },
     photoLimit: 50, accountLimit: 2,
     photo: ref => urls.get(ref) || '',
     async init() {
@@ -103,13 +103,12 @@ const store = (() => {
       if (v.outcome) row.closed_at = ok(await db.from('trades').select('closed_at').eq('id', id).single()).closed_at || new Date().toISOString();
       ok(await db.from('trades').update(row).eq('id', id));
     },
-    async suggest(v) {
-      const { error } = await db.from('suggestions').insert(v);
-      if (error?.code === '42501') error.friendly = 'You have sent 10 suggestions today. Please send more tomorrow.';
-      if (error) throw error;
+    // Fills the owner's Google Form in the background, so each suggestion becomes a row in their Google Sheet.
+    // The type must be spelled exactly like the option in the form (TYPE below).
+    // Google does not let the page read its answer: only a lost connection shows up as an error here.
+    async suggest(type, message) {
+      await fetch(`https://docs.google.com/forms/d/e/${FORM.id}/formResponse`, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ [FORM.name]: s.user.name, [FORM.email]: s.user.email, [FORM.type]: TYPE[type], [FORM.message]: message }) });
     },
-    async suggestions() { return ok(await db.rpc('list_suggestions')).map(x => ({ id: x.id, kind: x.kind, body: x.body, page: x.page, done: x.done, at: x.created_at, name: x.name, email: x.email })); },
-    async markSuggestion(id, done) { ok(await db.rpc('mark_suggestion', { p_id: id, p_done: done })); },
     async deleteTrade(id) { ok(await db.from('trades').delete().eq('id', id)); }
   };
   return s;

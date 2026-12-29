@@ -441,26 +441,13 @@ let chat; function tipBox() {
     const body = t.value.trim(); if (body.length < 3) { err.textContent = 'Write a few words first.'; t.focus(); return; }
     b.disabled = true; b.textContent = 'Sending...'; t.readOnly = true;
     try {
-      await store.suggest({ kind: tip.kind, body, page: S.view }); tip.body = ''; loadTips();
+      await store.suggest(tip.kind, body); tip.body = '';
       d.querySelector('form').outerHTML = `<div class="thanks" role="status">${svg(I.tick, 34)}<h2>Thank you</h2><p class="soft">We got your suggestion.</p></div>`; if (chat === d) d.querySelector('.cx').focus();
     }
     catch (x) { console.error(x); err.textContent = x.friendly || 'Not sent. Check your internet and try again.'; b.disabled = false; b.textContent = 'Send'; t.readOnly = false; }
   };
   document.body.append(d); ball.setAttribute('aria-expanded', 'true'); t.focus({ preventScroll: true });
 }
-// The inbox is for the owner's login only. The database checks this too.
-let tips = null, tipsOld = false;
-const newTips = () => (tips || []).filter(x => !x.done).length;
-async function loadTips() {
-  if (!store.user || !store.owner) return;
-  try { tips = await store.suggestions(); } catch (e) { console.error(e); tips = tips || null; }
-  const m = $('#top .me'); if (m) m.toggleAttribute('data-new', newTips() > 0);
-  if (S.view === 'inbox') draw();
-}
-const PAGE = { trades: 'Trades', trade: 'One trade', add: 'Add trade', done: 'Trade closed', edit: 'Edit trade', dash: 'Dashboard', rules: 'Rules', accounts: 'My accounts', account: 'Account', plans: 'Plans', name: 'Change name', statement: 'Statement', inbox: 'Inbox' };
-const tipCard = x => `<li class="card tipc"><div class="row"><span class="tag">${x.kind === 'mistake' ? 'Mistake' : 'Idea'}</span><span class="soft">${date(x.at)}, ${PAGE[x.page] || 'Journal'} page</span></div><p>${esc(x.body)}</p>
-  <div class="row"><span class="tipw"><b>${esc(x.name)}</b><a href="mailto:${esc(encodeURIComponent(x.email).replace('%40', '@'))}?subject=${encodeURIComponent('Your FXPERTS Journal suggestion')}">${esc(x.email)}</a></span><button class="btn ${x.done ? 'line' : ''}" data-tip="${esc(x.id)}">${x.done ? 'Move back to new' : 'Mark as done'}</button></div></li>`;
-
 // Screen 2. The button says how many rules are lit.
 let lit; function ruleSay() {
   const b = $('.go'), n = W.ticks.filter(Boolean).length, l = W.ticks.length;
@@ -711,14 +698,6 @@ const V = {
       <p class="soft">The file shows your name, email, results and notes. Think before you send it to someone.</p>`;
   },
 
-  inbox() {
-    if (!store.owner) { S.view = 'trades'; return V.trades(); }
-    const list = (tips || []).filter(x => x.done === tipsOld), n = newTips();
-    return `<button class="link" data-back style="justify-self:start">Back to my trades</button><h1>Suggestions</h1><p class="soft">What your users sent. Only your login can open this page.</p>
-      <div class="chips" role="group" aria-label="Show">${[[0, `New${n ? ` (${n})` : ''}`], [1, 'Done']].map(([k, l]) => `<button data-tips="${k}" aria-pressed="${+tipsOld === k}">${l}</button>`).join('')}</div>
-      ${!tips ? '<p>The suggestions did not load. Check your internet, then try again.</p><button class="btn" data-act="tips">Try again</button>' : list.length ? `<ul class="tipl">${list.map(tipCard).join('')}</ul>` : `<p>${tipsOld ? 'Nothing marked as done yet.' : 'No new suggestions.'}</p>`}`;
-  },
-
   name: () => `<h1>Change name</h1><p class="soft">This is the name shown in your journal. Your Google account does not change.</p>
     <form id="fname" style="display:grid;gap:24px" novalidate><div class="field"><label for="un">Your name</label><input id="un" type="text" maxlength="30" autocomplete="nickname" value="${esc(store.user.name)}"></div>
     <p class="err" id="ferr" role="alert"></p><button class="btn wide">Save</button><button type="button" class="link" data-go="trades">Cancel</button></form>`
@@ -814,7 +793,7 @@ function filterSheet() {
 const sifted = () => { S.n = 50; $('#found').innerHTML = found(); watchPics(); $('#done').textContent = doneText(); };
 const accSheet = () => sheet(`<h2>Choose an account</h2>${D.accounts.map(x => `<button class="accrow" data-acc="${x.id}" ${S.acc === x.id ? 'aria-current="true"' : ''}><strong>${esc(x.name)}</strong><span>${about(x)}</span></button>`).join('')}
   ${D.accounts.length > 1 ? `<button class="accrow" data-acc="all" ${all() ? 'aria-current="true"' : ''}><strong>All accounts</strong><span>See every trade together</span></button>` : ''}<button class="btn line" data-go="${D.accounts.length < store.accountLimit ? 'account' : 'accounts'}">${D.accounts.length < store.accountLimit ? 'Add an account' : 'Manage accounts'}</button>`);
-const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button>${D.accounts.length ? '<button class="accrow" data-go="statement"><strong>Download statement</strong></button>' : ''}<button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="tip"><strong>Suggestion box</strong></button>${store.owner ? `<button class="accrow" data-go="inbox"><strong>Read suggestions${newTips() ? ` (${newTips()} new)` : ''}</strong><span>Only you can see this</span></button>` : ''}<button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
+const meSheet = () => sheet(`<div><h2>${esc(store.user.name)}</h2><p class="soft">${esc(store.user.email)}</p></div><button class="accrow" data-go="name"><strong>Change name</strong></button><button class="accrow" data-go="accounts"><strong>My accounts</strong></button>${D.accounts.length ? '<button class="accrow" data-go="statement"><strong>Download statement</strong></button>' : ''}<button class="accrow" data-go="plans"><strong>Plans</strong></button><button class="accrow" data-act="tip"><strong>Suggestion box</strong></button><button class="accrow" data-act="logout"><strong>Log out</strong></button>`);
 
 // The bottom menu stays on the page between screens, so the blue pill can slide.
 const TABS = [['trades', 'Trades', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'], ['add', 'Add', 'M12 5v14M5 12h14'], ['dash', 'Dashboard', 'M5 20v-8M12 20V4M19 20v-6'], ['rules', 'Rules', 'M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M4 19.5h16']];
@@ -831,12 +810,12 @@ function draw(focus) {
   const inn = !!store.user;
   if (inn) {
     if (!accOf(S.acc) && !(all() && D.accounts.length > 1)) S.acc = D.accounts[0]?.id || null;
-    if (!D.accounts.length && !['name', 'inbox'].includes(S.view)) S.view = 'account';
+    if (!D.accounts.length && S.view !== 'name') S.view = 'account';
     try { localStorage.setItem('fx-account', S.acc || ''); } catch { }
   }
-  const v = inn ? S.view : 'login', adding = v === 'add' && !all() && ruleList().length > 0, bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'done', 'edit', 'trade', 'name', 'statement', 'inbox'].includes(v) && !adding, first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
+  const v = inn ? S.view : 'login', adding = v === 'add' && !all() && ruleList().length > 0, bar = inn && D.accounts.length && !['accounts', 'account', 'plans', 'done', 'edit', 'trade', 'name', 'statement'].includes(v) && !adding, first = !inn ? '' : store.user.chosen ? store.user.name : store.user.name.trim().split(/\s+/)[0];
   document.body.className = !inn ? 'login' : adding ? 'adding' : 'ball'; ball.hidden = !inn || adding; if (!inn) chat?.shut();
-  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"' + (store.owner && newTips() ? ' data-new' : '') + '><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
+  $('#top').innerHTML = inn ? '<div><img src="assets/logo-dark.svg" width="360" height="130" alt="FXPERTS Learning"><button class="me" data-act="me" aria-haspopup="dialog"><i aria-hidden="true">' + esc([...first][0].toUpperCase()) + '</i><span>' + esc(first) + '</span></button></div>' : '';
   $('#where').innerHTML = bar ? `<button data-act="where" aria-haspopup="dialog"><span><b>${all() ? 'All accounts' : esc(acc().name)}</b><small>${all() ? 'Every trade together' : [MARKET[acc().market], equityText(acc())].filter(Boolean).join(', ')}</small></span><em>Switch</em></button>` : '';
   tabs(inn && D.accounts.length ? v : '');
   app.innerHTML = V[v]();
@@ -884,9 +863,6 @@ document.addEventListener('click', e => {
   else if (d.act === 'filter') filterSheet();
   else if (d.act === 'me') meSheet();
   else if (d.act === 'tip') tipBox();
-  else if (d.act === 'tips') loadTips();
-  else if (d.tips) { tipsOld = d.tips === '1'; draw(); $(`[data-tips="${d.tips}"]`).focus(); }
-  else if (d.tip) run(async () => { const x = tips.find(x => x.id === d.tip), done = !x.done; b.disabled = true; try { await store.markSuggestion(x.id, done); x.done = done; } finally { b.disabled = false; } draw(); app.focus({ preventScroll: true }); toast(done ? 'Marked as done' : 'Moved back to new'); });
   else if (d.act === 'where') accSheet();
   else if (d.edit) { S.id = d.edit; draw(); $('#er').focus(); }
   else if (d.rmrule) run(async () => { await store.removeRule(d.rmrule); S.id = null; await refresh(); toast('Rule removed'); });
@@ -894,8 +870,8 @@ document.addEventListener('click', e => {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete for good'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 4000); }
     else run(async () => { const t = D.trades.find(x => x.id === d.del), ph = [t?.before, t?.after].filter(isPhoto); await store.deleteTrade(d.del); if (S.view === 'trade') { S.view = 'trades'; S.id = null; } if (ph.length) await store.dropPhotos(ph).catch(() => {}); await refresh(); toast('Trade deleted'); });
   }
-  else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) { await refresh(true); loadTips(); } });
-  else if (d.act === 'logout') run(async () => { await store.signOut(); tips = null; tip.body = ''; S = { ...FRESH }; D = { accounts: [], rules: [], trades: [] }; draw(true); });
+  else if (d.act === 'login') run(async () => { await store.signIn(); if (store.user) await refresh(true); });
+  else if (d.act === 'logout') run(async () => { await store.signOut(); tip.body = ''; S = { ...FRESH }; D = { accounts: [], rules: [], trades: [] }; draw(true); });
 });
 document.addEventListener('change', e => {
   const c = e.target;
@@ -951,5 +927,5 @@ document.addEventListener('submit', e => {
   }
 });
 (async () => { try { S.acc = localStorage.getItem('fx-account'); } catch { }
-  try { await store.init?.(); if (store.user) D = await store.load(); draw(); loadTips(); } catch (e) { console.error(e); app.innerHTML = '<h1>The journal did not load</h1><p>Check your internet, then try again.</p><button class="btn" onclick="location.reload()">Try again</button>'; } })();
+  try { await store.init?.(); if (store.user) D = await store.load(); draw(); } catch (e) { console.error(e); app.innerHTML = '<h1>The journal did not load</h1><p>Check your internet, then try again.</p><button class="btn" onclick="location.reload()">Try again</button>'; } })();
 }
