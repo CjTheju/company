@@ -17,6 +17,8 @@ const store = (() => {
   }
   const s = {
     user: null,
+    // Shows the suggestions inbox. The database refuses everyone else, whatever the page says.
+    get owner() { return s.user?.email.toLowerCase() === 'fxpertslearning@gmail.com'; },
     photoLimit: 50, accountLimit: 2,
     photo: ref => urls.get(ref) || '',
     async init() {
@@ -101,6 +103,13 @@ const store = (() => {
       if (v.outcome) row.closed_at = ok(await db.from('trades').select('closed_at').eq('id', id).single()).closed_at || new Date().toISOString();
       ok(await db.from('trades').update(row).eq('id', id));
     },
+    async suggest(v) {
+      const { error } = await db.from('suggestions').insert(v);
+      if (error?.code === '42501') error.friendly = 'You have sent 10 suggestions today. Please send more tomorrow.';
+      if (error) throw error;
+    },
+    async suggestions() { return ok(await db.rpc('list_suggestions')).map(x => ({ id: x.id, kind: x.kind, body: x.body, page: x.page, done: x.done, at: x.created_at, name: x.name, email: x.email })); },
+    async markSuggestion(id, done) { ok(await db.rpc('mark_suggestion', { p_id: id, p_done: done })); },
     async deleteTrade(id) { ok(await db.from('trades').delete().eq('id', id)); }
   };
   return s;

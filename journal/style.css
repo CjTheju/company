@@ -178,3 +178,11 @@ summary{cursor:pointer;color:var(--blue);font-weight:700;padding:10px 0}table{wi
 /* one wheel for a quantity */
 .wheels.one{display:block;padding:0 76px}.wheels.one .wheel div{justify-items:center}.wheels.one .nl{position:absolute;left:24px;top:48px;line-height:48px;font-weight:700;z-index:1;pointer-events:none}
 .hero .eq{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;border-top:1px solid rgba(200,209,224,.25);padding-top:12px;margin-top:4px}.eq strong{color:#fff;font-size:22px;font-weight:900}
+
+/* suggestion box and the owner's inbox */
+#top .tipb{flex:none;display:grid;place-items:center;width:46px;height:46px;margin-left:auto;padding:0;border:0;border-radius:50%;background:#1E2B47}
+#top .me[data-new]{position:relative}#top .me[data-new]::after{content:'';position:absolute;left:33px;top:4px;width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--blue)}
+@media(max-width:479px){#top div{gap:8px}#top img{width:150px}}
+.tipk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tipk button{min-height:50px;padding:6px 8px;border:0;border-radius:16px;background:#E6EBF3;font-weight:700;line-height:1.2}.tipk [aria-pressed=true]{background:var(--gloss);color:#fff}
+.pop textarea{min-height:130px;border-radius:16px}.pop .tipn{margin:0;text-align:center;font-size:15px}
+.tipl{display:grid;gap:12px}.tipc p{overflow-wrap:anywhere;white-space:pre-line}.tipc .soft{font-size:15px}.tipw{display:grid;flex:1 1 180px}.tipw a{overflow-wrap:anywhere;font-size:15px}
