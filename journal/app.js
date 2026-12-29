@@ -926,6 +926,40 @@ document.addEventListener('submit', e => {
     save(async () => { await withPhotos(v, x => store.updateTrade(old.id, x)); const gone = [old.before, old.after].filter(u => isPhoto(u) && u !== v.before && u !== (v.after ?? old.after)); if (gone.length) await store.dropPhotos(gone).catch(() => {}); S.view = 'trades'; await refresh(true); toast('Trade saved'); });
   }
 });
+// Pull down to refresh, for phones. From the Home Screen the journal has no browser refresh button.
+// It gets the newest trades and stays on the same screen. The page itself reloads only when a new version is online.
+const TRADER = `<svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="lens"><rect x="13" y="23" width="15" height="11" rx="3.5"/><rect x="32" y="23" width="15" height="11" rx="3.5"/></clipPath><path d="M9 60c1-9 9-12 21-12s20 3 21 12z" fill="#2855E8"/><g class="guy"><rect x="25" y="42" width="10" height="10" rx="4" fill="#A86B45"/><circle cx="12.5" cy="30" r="4" fill="#C08457"/><circle cx="47.5" cy="30" r="4" fill="#C08457"/><path d="M13 24c0-11 7-16 17-16s17 5 17 16v7c0 10-8 17-17 17s-17-7-17-17z" fill="#C98F62"/><path d="M11 25C8 9 19 2 31 3c12 0 20 8 18 22-3-2-4-6-5-9-9 2-19 1-25-3-2 4-4 8-8 12z" fill="#1B1E2B"/><path d="M28 26h4" stroke="#0B1426" stroke-width="2.5"/><g fill="#0B1426"><rect x="12" y="22" width="17" height="13" rx="4.5"/><rect x="31" y="22" width="17" height="13" rx="4.5"/></g><g clip-path="url(#lens)"><path class="feed" d="M12 31l4-4 4 3 4-5 4 6 4-4 4 3 4-5 4 6 4-4 4 3 4-5 4 6 4-4" fill="none" stroke="#3FE39B" stroke-width="2" stroke-linejoin="round"/></g><path d="M24 40c3 3.5 9 3.5 12-1" fill="none" stroke="#0B1426" stroke-width="2.2" stroke-linecap="round"/></g></svg>`;
+{
+  const OPEN = 76, p = document.createElement('div'); p.id = 'pull'; p.setAttribute('aria-hidden', 'true'); p.innerHTML = TRADER; $('#where').before(p);
+  let from = null, on = false, y = 0, loading = false;
+  const put = v => { y = v; p.style.height = v + 'px'; p.style.setProperty('--p', Math.min(1, v / OPEN).toFixed(3)); };
+  const glide = v => { p.classList.add('glide'); put(v); };
+  // Never on a screen where something is being typed or a box is open.
+  const calm = () => !!store.user && ['trades', 'trade', 'dash', 'rules'].includes(S.view) && !(S.view === 'rules' && S.id) && !chat && !$('dialog[open]') && !document.activeElement?.matches('input,textarea,select') && ![...app.querySelectorAll('input[type=text],textarea')].some(i => i.value !== i.defaultValue);
+  const mine = $('script[src*="app.js?v="]')?.src.split('?v=')[1];
+  const newVersion = async () => { if (!mine) return false; const r = await fetch(location.pathname, { cache: 'reload' }), v = r.ok && (await r.text()).match(/app\.js\?v=(\d+)/)?.[1]; return !!v && +v > +mine; };
+  async function update() {
+    loading = true; p.classList.add('on'); glide(OPEN); const had = D;
+    try {
+      const work = Promise.all([store.load(), newVersion().catch(() => false), new Promise(ok => setTimeout(ok, 1000))]);
+      const [fresh, newer] = await Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error('refresh took too long')), 20000))]);
+      if (newer && calm()) return location.reload();
+      // Something saved in the meantime has already loaded a newer list.
+      if (D === had) { D = fresh; if (calm()) draw(); }
+      toast('Updated');
+    } catch (e) { console.error(e); toast('Could not refresh. Check your internet.'); }
+    p.classList.remove('on'); glide(0); loading = false;
+  }
+  document.addEventListener('touchstart', e => { on = false; from = !loading && e.touches.length === 1 && scrollY <= 0 && !e.target.closest('#tabs,#ball') && calm() ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  // The iPhone decides on the first move if the page scrolls, so the pull must be claimed there.
+  document.addEventListener('touchmove', e => {
+    if (!from) return; const t = e.touches[0], dx = t.clientX - from.x, dy = t.clientY - from.y;
+    if (!on) { if (!dx && !dy) return; if (e.touches.length > 1 || dy <= Math.abs(dx) || !e.cancelable) { from = null; return; } on = true; p.classList.remove('glide'); }
+    if (e.cancelable) e.preventDefault(); put(110 * (1 - Math.exp(-Math.max(0, dy) / 110)));
+  }, { passive: false });
+  const end = e => { if (!on) { from = null; return; } on = false; from = null; if (e.type === 'touchend' && y >= 56) update(); else glide(0); };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+}
 (async () => { try { S.acc = localStorage.getItem('fx-account'); } catch { }
   try { await store.init?.(); if (store.user) D = await store.load(); draw(); } catch (e) { console.error(e); app.innerHTML = '<h1>The journal did not load</h1><p>Check your internet, then try again.</p><button class="btn" onclick="location.reload()">Try again</button>'; } })();
 }

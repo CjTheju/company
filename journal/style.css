@@ -191,3 +191,10 @@ body.ball{padding-bottom:calc(184px + env(safe-area-inset-bottom))}
 #toast{z-index:2}
 .tipk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tipk button{min-height:46px;padding:6px 8px;border:0;border-radius:23px;background:#E6EBF3;font-weight:700;line-height:1.2}.tipk [aria-pressed=true]{background:var(--gloss);color:#fff}
 @media(prefers-reduced-motion:reduce){.chat{animation:none}}
+
+/* Pull down to refresh */
+#pull{--p:0;height:0;overflow:hidden;background:#fff;display:grid;place-items:center}#pull:has(+#where:empty){background:var(--pearl)}#pull.glide{transition:height .25s ease-out}
+#pull svg{width:52px;height:52px;opacity:calc(var(--p)*1.6 - .3);transform:translateY(calc((1 - var(--p))*30px)) scale(calc(.6 + var(--p)*.4))}#pull g{transform-box:fill-box;transform-origin:center}
+#pull.on .guy{animation:guy .7s ease-in-out infinite alternate}#pull.on .feed{animation:feed 1.1s linear infinite}
+@keyframes guy{from{transform:translateY(-1px) rotate(-2deg)}to{transform:translateY(1.5px) rotate(2deg)}}@keyframes feed{to{transform:translateX(-16px)}}
+@media(prefers-reduced-motion:reduce){#pull .guy,#pull .feed{animation:none!important}}
