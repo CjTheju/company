@@ -54,3 +54,4 @@ th,td{padding:8px 0;text-align:right;border-bottom:1px solid var(--silver)}th:fi
 .people strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.people strong,.people span{display:block}.people span{font-size:15px;color:var(--soft)}
 .more{justify-self:start;min-height:44px;padding:0 18px;border-radius:9px;box-shadow:inset 0 0 0 1.5px #7D8AA3;font-weight:700}
 @media(max-width:760px){.people li{grid-template-columns:1fr}}
+.facts dt span{display:block;font-size:14px}

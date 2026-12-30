@@ -58,10 +58,11 @@ begin
       select k, (select count(distinct visitor) from public.visits where day between a and b) visitors,
         (select count(distinct visitor) from public.visits where day between a and b and page = 'journal') journal,
         (select count(distinct visitor) from public.visits where day between a and b and page = 'whatsapp') whatsapp,
-        (select count(*) from auth.users where (created_at at time zone 'Asia/Kolkata')::date between a and b) accounts
+        (select count(*) from auth.users where (created_at at time zone 'Asia/Kolkata')::date between a and b and created_at >= (select min(at) from public.visits)) accounts
       from (values ('now', since, today), ('before', since - n, since - 1)) p(k, a, b))
     select jsonb_build_object(
       'started', started,
+      'accounts_total', (select count(*) from auth.users),
       'today', (select count(distinct visitor) from public.visits where day = today),
       'now', (select to_jsonb(t) - 'k' from totals t where k = 'now'),
       'before', case when started <= since - n then (select to_jsonb(t) - 'k' from totals t where k = 'before') end,

@@ -26,7 +26,7 @@ function show() {
 <div class="lead"><div><h1>Visitors in the last ${range} days</h1><p class="big">${num(data.now.visitors)}</p><p class="move">${move()}</p></div>
 <div class="range" role="group" aria-label="Period">${[7, 30, 90].map(n => `<button data-range="${n}" aria-pressed="${n === range}">${n} days</button>`).join('')}</div></div>
 <div class="plot"><svg role="group" aria-label="Visitors per day"></svg><div class="tip" hidden></div></div>
-<dl class="facts">${[['Visitors today', data.today], ['Opened the journal', data.now.journal], ['New journal accounts', data.now.accounts], ['Tapped WhatsApp', data.now.whatsapp]].map(([t, n]) => `<div><dt>${t}</dt><dd>${num(n)}</dd></div>`).join('')}</dl>
+<dl class="facts">${[['Visitors today', data.today], ['Opened the journal', data.now.journal], ['New journal accounts', data.now.accounts, data.accounts_total && `${num(data.accounts_total)} in total`], ['Tapped WhatsApp', data.now.whatsapp]].map(([t, n, more]) => `<div><dt>${t}${more ? `<span>${more}</span>` : ''}</dt><dd>${num(n)}</dd></div>`).join('')}</dl>
 </div>
 <div class="rest">
 <section><h2>Where they came from</h2>${bars(data.sources, k => SOURCE[k])}<p class="soft">"Not known" is people who typed the address, or an app that does not say. WhatsApp often does not say, so share the links below.</p></section>
