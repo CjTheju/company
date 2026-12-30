@@ -7,7 +7,10 @@ const date = (d, o = { day: 'numeric', month: 'short' }) => new Date(d + 'T12:00
 const country = new Intl.DisplayNames('en', { type: 'region' });
 const place = c => c === 'ZZ' ? 'Other countries' : country.of(c);
 const address = tag => `https://www.fxperts.in/?from=${tag}`;
-let range = 7, data, shown = 10;
+// Names, emails and browser names are typed or sent by other people, so they are always escaped.
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let range = 7, data, shown = 10, list, find = '', many = 50;
+const tab = () => location.hash === '#users' ? 'users' : 'visitors';
 
 const bars = (counts, name) => {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]), all = rows.reduce((s, r) => s + r[1], 0);
@@ -20,6 +23,19 @@ const move = () => {
   const d = data.now.visitors - data.before.visitors;
   return d ? `<b>${num(Math.abs(d))} ${d > 0 ? 'more' : 'fewer'}</b> than the ${range} days before` : `Same as the ${range} days before`;
 };
+
+const device = a => !a ? '' : /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Windows/.test(a) ? 'Windows computer' : /Macintosh/.test(a) ? 'Mac' : 'Other device';
+const isToday = t => new Date(t).toDateString() === new Date().toDateString();
+const rows = () => {
+  const q = find.trim().toLowerCase(), hit = list.users.filter(u => !q || `${u.name} ${u.email}`.toLowerCase().includes(q));
+  return hit.length ? `<ul class="people users">${hit.slice(0, many).map(u => `<li><div><strong>${esc(u.name) || 'No name'}</strong><span class="mail">${esc(u.email)}</span></div><div>Last active ${u.active ? when(u.active) : 'not known'}<span>Joined ${when(u.joined)}, ${u.trades ? `${num(u.trades)} ${u.trades === 1 ? 'trade' : 'trades'} saved` : 'no trades yet'}</span></div><div>${u.ip ? esc(u.ip) : 'No IP address'}<span>${u.ip ? device(u.agent) : 'Logged out'}</span></div></li>`).join('')}</ul>${hit.length > many ? '<button class="more" data-users>Show more</button>' : ''}` : '<p class="soft">Nobody found.</p>';
+};
+function showUsers() {
+  app.innerHTML = `<div class="top"><div><h1>Journal accounts in total</h1><p class="big">${num(list.total)}</p></div>
+<dl class="facts three">${[['Joined today', u => isToday(u.joined)], ['Active today', u => u.active && isToday(u.active)], ['Saved a trade', u => u.trades]].map(([t, test]) => `<div><dt>${t}</dt><dd>${num(list.users.filter(test).length)}</dd></div>`).join('')}</dl></div>
+<div class="rest"><section class="full"><label for="find">Find a user</label><input id="find" type="search" placeholder="Name or email" autocomplete="off" value="${esc(find)}"><div id="rows">${rows()}</div>
+<p class="soft">Newest activity first. The IP address is from the person's latest login and disappears when they log out.</p></section></div>`;
+}
 
 function show() {
   app.innerHTML = `<div class="top">
@@ -65,13 +81,14 @@ function draw() {
 const say = (title, text, button) => { app.innerHTML = `<div class="say"><h1>${title}</h1><p>${text}</p>${button}</div>`; };
 async function load() {
   app.classList.add('busy');
-  const asked = range;
+  const asked = range, page = tab();
+  document.querySelectorAll('#tabs a').forEach(a => a.hash === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   try {
-    const got = await store.load(asked);
-    if (asked !== range) return;
+    const got = await (page === 'users' ? store.users() : store.load(asked));
+    if (asked !== range || page !== tab()) return;
     if (got === 'login') say('Log in first', 'Log in to the journal with your own Google account, then open this page again.', '<a class="go" href="../journal/">Open the journal</a>');
     else if (got === 'other') say('This page is private', 'Only the owner of FXPERTS can see the visitors. If that is you, log in to the journal with your owner account.', '<a class="go" href="../journal/">Open the journal</a>');
-    else { data = got; show(); }
+    else { if (page === 'users') { list = got; data = null; showUsers(); } else { data = got; show(); } fresh.textContent = `Updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`; }
   } catch { say('The numbers did not load', 'Check your internet connection and try again.', '<button class="go" data-again>Try again</button>'); }
   app.classList.remove('busy');
 }
@@ -79,8 +96,13 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.range) { range = +b.dataset.range; await load(); app.querySelector(`[data-range="${range}"]`)?.focus({ preventScroll: true }); }
   if ('more' in b.dataset) { const at = shown; shown = 100; show(); const li = app.querySelectorAll('.people li')[at]; li.tabIndex = -1; li.focus({ preventScroll: true }); }
+  if ('users' in b.dataset) { many += 50; document.getElementById('rows').innerHTML = rows(); }
   if ('again' in b.dataset) load();
   if (b.dataset.copy) { try { await navigator.clipboard.writeText(address(b.dataset.copy)); b.textContent = 'Copied'; } catch { b.textContent = 'Hold the link to copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 2000); }
 });
+const fresh = document.getElementById('fresh');
+document.getElementById('refresh').addEventListener('click', load);
+addEventListener('hashchange', () => { load(); scrollTo(0, 0); });
+app.addEventListener('input', e => { if (e.target.id === 'find') { find = e.target.value; many = 50; document.getElementById('rows').innerHTML = rows(); } });
 new ResizeObserver(() => { if (data) draw(); }).observe(app);
 load();
