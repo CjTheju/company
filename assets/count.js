@@ -1,4 +1,5 @@
 // Counts visits for the owner's private page at /visitors/. Sends no name, no email and no page address.
+// The database also notes the time and the IP address of the connection (kept 30 days).
 // It sends: which page, where the visit came from, phone or computer, country (from the device's clock) and a random number that stands for this browser.
 (() => {
   try {

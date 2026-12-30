@@ -7,12 +7,14 @@ const date = (d, o = { day: 'numeric', month: 'short' }) => new Date(d + 'T12:00
 const country = new Intl.DisplayNames('en', { type: 'region' });
 const place = c => c === 'ZZ' ? 'Other countries' : country.of(c);
 const address = tag => `https://www.fxperts.in/?from=${tag}`;
-let range = 7, data;
+let range = 7, data, shown = 10;
 
 const bars = (counts, name) => {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]), all = rows.reduce((s, r) => s + r[1], 0);
   return rows.length ? `<ul class="bars">${rows.map(([k, n]) => `<li><span>${name(k)}</span><b>${num(n)}</b><i style="--w:${n / all * 100}%"></i></li>`).join('')}</ul>` : '<p class="soft">Nothing counted yet.</p>';
 };
+const when = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const people = () => data.latest.length ? `<ul class="people">${data.latest.slice(0, shown).map(v => `<li><div><strong>${v.ip || 'IP address deleted'}</strong><span>${when(v.at)}</span></div><div>${SOURCE[v.source]}, ${DEVICE[v.device].toLowerCase()}, ${place(v.place)}<span>${['Visited', v.journal && 'opened the journal', v.whatsapp && 'tapped WhatsApp'].filter(Boolean).join(', ')}</span></div></li>`).join('')}</ul>${data.latest.length > shown ? '<button class="more" data-more>Show more</button>' : ''}` : '<p class="soft">Nobody yet.</p>';
 const move = () => {
   if (!data.before) return `Counting started on ${date(data.started || data.days.at(-1).day)}`;
   const d = data.now.visitors - data.before.visitors;
@@ -29,6 +31,7 @@ function show() {
 <div class="rest">
 <section><h2>Where they came from</h2>${bars(data.sources, k => SOURCE[k])}<p class="soft">"Not known" is people who typed the address, or an app that does not say. WhatsApp often does not say, so share the links below.</p></section>
 <section><h2>Phone or computer</h2>${bars(data.devices, k => DEVICE[k])}<h2 style="margin-top:16px">Country</h2>${bars(data.places, place)}<p class="soft">Country is a close guess from the clock on their device.</p></section>
+<section class="full" id="latest"><h2>Latest visitors</h2><p class="soft">The IP address shows the internet connection, not the person. Many people on mobile data can share one. Addresses are deleted after 30 days.</p>${people()}</section>
 <section class="full"><h2>Links to share</h2><p class="soft">Use the matching link in each place, and its visitors are counted under the right name.</p><ul class="links">${LINKS.map(([t, tag]) => `<li><div><strong>${t}</strong><span>${address(tag).slice(8)}</span></div><button data-copy="${tag}" aria-label="Copy the link for ${t}">Copy</button></li>`).join('')}</ul></section>
 <details class="full"><summary>See every day as a list</summary><table><thead><tr><th>Day</th><th>Visitors</th><th>Opened journal</th></tr></thead><tbody>${data.days.toReversed().map(d => `<tr><td>${date(d.day, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td>${num(d.visitors)}</td><td>${num(d.journal)}</td></tr>`).join('')}</tbody></table></details>
 </div>`;
@@ -75,6 +78,7 @@ async function load() {
 app.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.range) { range = +b.dataset.range; await load(); app.querySelector(`[data-range="${range}"]`)?.focus({ preventScroll: true }); }
+  if ('more' in b.dataset) { const at = shown; shown = 100; show(); const li = app.querySelectorAll('.people li')[at]; li.tabIndex = -1; li.focus({ preventScroll: true }); }
   if ('again' in b.dataset) load();
   if (b.dataset.copy) { try { await navigator.clipboard.writeText(address(b.dataset.copy)); b.textContent = 'Copied'; } catch { b.textContent = 'Hold the link to copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 2000); }
 });

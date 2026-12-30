@@ -50,3 +50,7 @@ th,td{padding:8px 0;text-align:right;border-bottom:1px solid var(--silver)}th:fi
 .wait,.say{max-width:560px;margin:0 auto;padding:64px 20px}.say{display:grid;gap:16px;justify-items:start}.say h1{font-size:30px;line-height:1.15;font-weight:900;color:var(--navy)}
 .busy{opacity:.55}
 @media(max-width:760px){.rest{grid-template-columns:1fr}.facts{grid-template-columns:1fr 1fr}.range{width:100%}.range button{flex:1;padding:0 6px}.big{font-size:64px}}
+.people li{display:grid;grid-template-columns:1fr 1.4fr;gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--silver);outline:0}
+.people strong{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.people strong,.people span{display:block}.people span{font-size:15px;color:var(--soft)}
+.more{justify-self:start;min-height:44px;padding:0 18px;border-radius:9px;box-shadow:inset 0 0 0 1.5px #7D8AA3;font-weight:700}
+@media(max-width:760px){.people li{grid-template-columns:1fr}}
