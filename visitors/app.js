@@ -83,5 +83,4 @@ app.addEventListener('click', async e => {
   if (b.dataset.copy) { try { await navigator.clipboard.writeText(address(b.dataset.copy)); b.textContent = 'Copied'; } catch { b.textContent = 'Hold the link to copy'; } setTimeout(() => { b.textContent = 'Copy'; }, 2000); }
 });
 new ResizeObserver(() => { if (data) draw(); }).observe(app);
-if (store.note) document.getElementById('note').textContent = store.note;
 load();

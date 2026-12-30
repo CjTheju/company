@@ -38,6 +38,8 @@ const store = (() => {
     },
     async setName(name) { s.user = person(ok(await db.auth.updateUser({ data: { journal_name: name } })).user); },
     async load() {
+      // Only decides if the menu shows "Website visitors". The database itself guards the numbers.
+      db.rpc('is_site_owner').then(({ data }) => { s.owner = data === true; }, () => {});
       const [accounts, rules, trades] = await Promise.all([
         db.from('accounts').select('id,name,market,type,broker,currency,capital').order('created_at').then(ok),
         db.from('rules').select('id,rule_text,account_id').eq('is_active', true).order('position').order('created_at').then(ok),

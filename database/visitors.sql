@@ -79,3 +79,10 @@ end $$;
 revoke all on function public.count_visit(uuid,text,text,text,text), public.visitor_stats(int) from public, anon, authenticated;
 grant execute on function public.count_visit(uuid,text,text,text,text) to anon, authenticated;
 grant execute on function public.visitor_stats(int) to authenticated;
+
+-- Tells the journal whether to show the "Website visitors" button. Says only yes or no about the person asking.
+create function public.is_site_owner() returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.site_owners where user_id = auth.uid());
+$$;
+revoke all on function public.is_site_owner() from public, anon, authenticated;
+grant execute on function public.is_site_owner() to authenticated;

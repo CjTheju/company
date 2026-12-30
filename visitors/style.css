@@ -12,7 +12,7 @@ a{color:var(--blue)}
 header,.top{background:var(--navy);color:var(--pearl)}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(20px,calc(50vw - 500px)) 0}
 header img{display:block;width:170px;height:auto;margin-left:-9px}
-#note:not(:empty){padding:5px 12px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #7D8AA3;font-size:14px;font-weight:700;white-space:nowrap}
+header a{min-height:44px;display:flex;align-items:center;color:var(--pearl);font-weight:700;font-size:15px;text-underline-offset:4px}
 .top,.rest{padding:24px max(20px,calc(50vw - 500px))}
 .top{display:grid;gap:24px;padding-bottom:32px}
 .lead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}

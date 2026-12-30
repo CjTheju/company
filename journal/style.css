@@ -198,3 +198,4 @@ body.ball{padding-bottom:calc(184px + env(safe-area-inset-bottom))}
 #pull.on .guy{animation:guy .7s ease-in-out infinite alternate}#pull.on .feed{animation:feed 1.1s linear infinite}
 @keyframes guy{from{transform:translateY(-1px) rotate(-2deg)}to{transform:translateY(1.5px) rotate(2deg)}}@keyframes feed{to{transform:translateX(-16px)}}
 @media(prefers-reduced-motion:reduce){#pull .guy,#pull .feed{animation:none!important}}
+a.accrow{color:inherit;text-decoration:none}
