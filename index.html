@@ -63,25 +63,66 @@ h1,h2,h3{text-wrap:balance}
 #students li p{margin:4px 0 0;color:#C8D1E0}
 #students .go{display:inline-block;padding:16px 28px;border-radius:8px;background:#2855E8;color:#fff;font-weight:700}
 @media (max-width:820px){#students .ps{grid-template-columns:minmax(0,1fr);gap:52px}#students .pass{max-width:230px;padding:22px}#students .pass b{font-size:24px}}
-#programs .pr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-#programs .inr{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:-8px 0;visibility:hidden}
-#programs .inr.on{visibility:visible}
-#programs .inr button{min-height:44px;padding:0;border:0;background:none;font:700 17px/1.2 Lato,sans-serif;color:#2855E8;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
-#programs .inr button:focus-visible{outline:3px solid #648AFF;outline-offset:3px;border-radius:6px}
-#programs .inr span{font-size:16px;color:#46536B}
-#programs [style*="background: #2855E8"] .inr button,#programs [style*="background: #2855E8"] .inr span{color:#fff}
-#programs .pr span{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap}
+#programs{--side:max(28px,calc((100% - 1160px)/2));background:#F5F7FA;color:#0B1426;padding:clamp(56px,7vw,88px) 0 clamp(36px,4.5vw,56px);overflow:hidden}
+#programs h2,#programs h3,#programs p,#programs ul{margin:0;padding:0}
+#programs button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+#programs button:focus-visible,#programs .slide:focus-visible{outline:3px solid #648AFF;outline-offset:3px}
+#programs h2{font-size:clamp(32px,4.2vw,52px);line-height:1.08;letter-spacing:-.02em;font-weight:900}
+#programs .top{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 var(--side)}
+#programs .arrows{display:flex;gap:10px}
+#programs .arrows button{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#0B1426;color:#fff;transition:opacity .2s}
+#programs .arrows button:disabled{opacity:.25;cursor:default}
+#programs .arrows svg{width:24px}
+#programs .arrows button:first-child svg{transform:scaleX(-1)}
+#programs .slide{display:flex;align-items:flex-start;gap:24px;padding:32px var(--side) 52px;scroll-padding:0 var(--side);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
+#programs .slide::-webkit-scrollbar{display:none}
+#programs .card{--soft:#fff;--line:#fff;--btn:#fff;--btnt:#0B1426;--ring:#2855E8;position:relative;box-sizing:border-box;flex:0 0 min(84%,720px);scroll-snap-align:center;display:grid;grid-template:"say get" 1fr "more get" auto/minmax(0,1fr) minmax(0,290px);gap:0 40px;padding:38px 40px 22px;border-radius:26px;color:#fff;background:linear-gradient(155deg,#4A74FF,#2855E8 45%,#1537A8);box-shadow:inset 0 1.5px 0 #9DB7FF,0 30px 44px -28px #0B1426}
+#programs .card:first-child{scroll-snap-align:start}
+#programs .card:last-child{scroll-snap-align:end}
+#programs .navy{--soft:#C8D1E0;--line:#8FB0FF;--btn:#2855E8;--btnt:#fff;--ring:#14203B;color:#fff;background:linear-gradient(155deg,#2F426E,#14203B 45%,#0B1426);box-shadow:inset 0 1.5px 0 #6B7FAE,0 30px 44px -28px #0B1426}
+#programs .silver{--soft:#2A364C;--line:#1C3FB8;--btn:#0B1426;--btnt:#fff;--ring:#E3E8F0;color:#0B1426;background:linear-gradient(125deg,#C4CDDB,#F8FAFD 28%,#D3DAE5 52%,#fff 72%,#BCC6D6);isolation:isolate;box-shadow:inset 0 0 0 2px #fff,0 0 0 1px #A9B8D6,0 30px 48px -22px #2855E8}
+#programs .silver::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(110deg,transparent 40%,rgba(100,138,255,.45) 46%,#fff 50%,rgba(100,138,255,.45) 54%,transparent 60%) 130% 0/300% 100% no-repeat;opacity:0}
+#programs .silver.on::after{animation:shine 1.8s .35s 2 ease-in-out}
+@keyframes shine{0%{opacity:1;background-position:130% 0}100%{opacity:1;background-position:-30% 0}}
+#programs .card::before{content:"";position:absolute;top:18px;left:50%;width:64px;height:12px;margin-left:-32px;border-radius:10px;background:#F5F7FA;box-shadow:inset 0 2px 3px rgba(11,20,38,.4)}
+#programs .pr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+#programs .pr p{font-size:44px;line-height:1;font-weight:900;letter-spacing:-.02em}
+#programs .pr span{display:inline-flex;align-items:center;gap:10px;font-size:15px;line-height:1.2;white-space:nowrap}
 #programs .pr i{display:flex}
-#programs .pr svg{box-sizing:border-box;width:34px;height:34px;border:2.5px solid #F5F7FA;border-radius:50%;background:#2855E8;fill:#fff}
+#programs .pr svg{box-sizing:border-box;width:34px;height:34px;border:2.5px solid var(--ring);border-radius:50%;background:#fff;fill:#2855E8}
 #programs .pr svg+svg{margin-left:-11px}
-#programs .pr svg:nth-child(2){background:#0B1426}
-#programs .pr svg:nth-child(3){background:#6F93FF}
-#programs [style*="background: #2855E8"] .pr svg{border-color:#2855E8;background:#fff;fill:#2855E8}
-#programs [style*="background: #2855E8"] .pr svg:nth-child(2){background:#0B1426;fill:#fff}
-#programs [style*="background: #2855E8"] .pr svg:nth-child(3){background:#BFD0FF;fill:#1537A8}
-@media (max-width:420px){#programs .pr{gap:10px 9px}#programs .pr span{gap:6px;font-size:14px}#programs .pr svg{width:28px;height:28px}}
+#programs .pr svg:nth-child(2){background:#0B1426;fill:#fff}
+#programs .pr svg:nth-child(3){background:#BFD0FF;fill:#1537A8}
+#programs .inr{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;min-height:44px;margin:4px 0 10px;visibility:hidden}
+#programs .inr.on{visibility:visible}
+#programs .inr button{min-height:44px;font-weight:700;font-size:17px;color:var(--line);text-decoration:underline;text-underline-offset:5px}
+#programs .inr span{font-size:16px;color:var(--soft)}
+#programs li{position:relative;padding-left:30px}
+#programs li::before{content:"";position:absolute;left:3px;top:7px;width:13px;height:7px;border:solid var(--line);border-width:0 0 3px 3px;transform:rotate(-45deg)}
+#programs .say{grid-area:say}
+#programs .say img{display:block;width:88px;height:auto;margin:0 0 20px -11px}
+#programs .say p{font-size:32px;line-height:1.12;letter-spacing:-.015em;font-weight:900}
+#programs h3{margin-top:8px;font-size:20px;line-height:1.3;font-weight:700;color:var(--soft)}
+#programs .get{grid-area:get;display:flex;flex-direction:column;padding-top:22px}
+#programs .get>a{padding:15px 20px;border-radius:10px;background:var(--btn);color:var(--btnt);font-weight:700;text-align:center}
+#programs details{grid-area:more;margin-top:10px}
+#programs summary{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:17px;cursor:pointer;list-style:none}
+#programs summary::-webkit-details-marker{display:none}
+#programs summary::after{content:"";width:8px;height:8px;margin-top:-4px;border:solid var(--line);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#programs [open] summary::after{margin-top:5px;transform:rotate(225deg)}
+#programs summary:focus-visible{outline:3px solid #648AFF;outline-offset:3px;border-radius:6px}
+#programs ul{list-style:none;display:grid;gap:8px;padding:6px 0 10px}
+@media (max-width:820px){#programs .card{grid-template:"say" "get" "more"/minmax(0,1fr);padding:26px 24px 6px;border-radius:24px}#programs .slide{gap:14px;padding-top:24px}#programs .say img{width:72px;margin:0 0 14px -9px}#programs .say p{font-size:25px}#programs h3{margin-top:4px;font-size:18px}#programs .get{padding-top:16px}#programs .pr p{font-size:40px}#programs details{margin-top:4px}}
+@media (max-width:480px){#programs .arrows{display:none}#programs .pr{gap:8px 9px}#programs .pr span{gap:6px;font-size:14px}#programs .pr svg{width:28px;height:28px}#programs .card{padding-inline:22px}}
+@media (min-width:481px) and (max-width:820px){#programs .card{flex-basis:min(84%,420px)}}
+#programs .dots{display:flex;justify-content:center;margin-top:-20px}
+#programs .dots button{display:grid;place-items:center;width:44px;height:44px}
+#programs .dots button::before{content:"";width:12px;height:12px;border-radius:6px;background:#A9B8D6;transition:width .25s,background .25s}
+#programs .dots .on::before{width:32px;background:#2855E8}
+@media (prefers-reduced-motion:reduce){#programs .dots button::before{transition:none}#programs .silver.on::after{animation:none}}
 </style>
 <script>try{if(sessionStorage.fxIntro)document.documentElement.className="seen";sessionStorage.fxIntro=1}catch(e){}</script>
+<script src="assets/slide.js?v=1" defer></script>
 <script src="assets/inr.js?v=1" defer></script>
 <script src="assets/count.js?v=1" defer></script>
 </head>
@@ -116,7 +157,7 @@ h1,h2,h3{text-wrap:balance}
 <div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 56px">
 <h2 style="margin: 0; font-size: clamp(30px, 4.2vw, 52px); line-height: 1.12; letter-spacing: -0.02em; font-weight: 900; max-width: 19em">We give traders the <span style="color: #2855E8">knowledge</span>, <span style="color: #2855E8">guidance</span> and <span style="color: #2855E8">tools</span> to become independent.</h2>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 40px 48px">
-<div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Knowledge</h3><p style="margin: 0 0 12px; color: #46536B">Live classes that take you from the basics to a complete gold strategy.</p><a href="#programs" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">See the programs</a></div>
+<div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Knowledge</h3><p style="margin: 0 0 12px; color: #46536B">Live classes that take you from the basics to a complete strategy for gold, forex and other markets.</p><a href="#programs" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">See the programs</a></div>
 <div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Guidance</h3><p style="margin: 0 0 12px; color: #46536B">Trade breakdowns and mentorship, with psychology and risk included.</p><a href="#about" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">Meet your mentor</a></div>
 <div><h3 style="margin: 0 0 8px; font-size: 25px; font-weight: 900">Tools</h3><p style="margin: 0 0 12px; color: #46536B">A free trade journal for every trader, and a private indicator for our students.</p><a href="#journal" style="display: inline-block; padding: 10px 0; font-weight: 700; color: #2855E8; text-decoration: underline; text-underline-offset: 5px">See the journal</a></div>
 </div>
@@ -133,33 +174,35 @@ h1,h2,h3{text-wrap:balance}
 </div>
 </section>
 
-<section id="programs" style="background: #ffffff; color: #0B1426">
-<div style="max-width: 1160px; margin: 0 auto; padding: clamp(60px, 7.5vw, 96px) 28px; display: flex; flex-direction: column; gap: 40px">
-<h2 style="margin: 0; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.08; letter-spacing: -0.02em; font-weight: 900">Programs</h2>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px">
-<div style="background: #F5F7FA; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
-<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">Basics to Advanced</h3>
-<p style="margin: 0; color: #46536B">For new traders</p>
-<div class="pr"><p data-usd="150" aria-live="polite" style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">$150</p><span><i><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg></i><b>Group<br>class</b></span></div>
+<section id="programs">
+<div class="top"><div><h2>Which one are you?</h2></div><div class="arrows"><button type="button" aria-label="Previous program"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12h34M26 3l10 9-10 9" fill="none" stroke="currentColor" stroke-width="3"></path></svg></button><button type="button" aria-label="Next program"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12h34M26 3l10 9-10 9" fill="none" stroke="currentColor" stroke-width="3"></path></svg></button></div></div>
+<div class="slide" tabindex="0" role="region" aria-label="Programs, slide sideways">
+<article class="card blue">
+<div class="say"><img src="assets/symbol-metallic.svg" width="346" height="246" alt=""><p>“I am new to trading.”</p>
+<h3>Basics to Advanced</h3></div>
+<div class="get"><div class="pr"><p data-usd="150" aria-live="polite">$150</p><span><i><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg></i><b>Group<br>class</b></span></div>
 <div class="inr"><button type="button">See in today's INR rate</button><span></span></div>
-<ul style="margin: 0 0 8px; padding: 0 0 0 20px; color: #2A364C"><li>2 weeks of live training</li><li>Gold strategy included</li><li>Community access</li></ul>
-<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Basics%20to%20Advanced." target="_blank" rel="noopener" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #0B1426; color: #ffffff; font-weight: 700; text-align: center">Enrol on WhatsApp</a></div>
-<div style="background: #2855E8; color: #ffffff; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
-<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">Advanced Gold Mastering</h3>
-<p style="margin: 0">For intermediate traders</p>
-<div class="pr"><p data-usd="100" aria-live="polite" style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">$100</p><span><i><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg></i><b>Group<br>class</b></span></div>
+<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Basics%20to%20Advanced." target="_blank" rel="noopener">Enrol on WhatsApp</a></div>
+<details><summary>What you get</summary><ul><li>2 weeks of live training</li><li>Strategy for every market</li><li>Community access</li></ul></details>
+</article>
+<article class="card navy">
+<div class="say"><img src="assets/symbol-metallic.svg" width="346" height="246" alt=""><p>“I already trade.”</p>
+<h3>Advanced Market Mastering</h3></div>
+<div class="get"><div class="pr"><p data-usd="100" aria-live="polite">$100</p><span><i><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg></i><b>Group<br>class</b></span></div>
 <div class="inr"><button type="button">See in today's INR rate</button><span></span></div>
-<ul style="margin: 0 0 8px; padding: 0 0 0 20px"><li>Complete gold strategy</li><li>Live trading sessions</li><li>Community access</li></ul>
-<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Advanced%20Gold%20Mastering." target="_blank" rel="noopener" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #ffffff; color: #0B1426; font-weight: 700; text-align: center">Enrol on WhatsApp</a></div>
-<div style="background: #F5F7FA; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
-<h3 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 900">1-on-1 Mentorship</h3>
-<p style="margin: 0; color: #46536B">For personal training</p>
-<p data-usd="200" aria-live="polite" style="margin: 0; font-size: 42px; line-height: 1; font-weight: 900; letter-spacing: -0.02em">$200</p>
+<a href="https://wa.me/918848762125?text=Hi%2C%20I%27m%20interested%20in%20Advanced%20Market%20Mastering." target="_blank" rel="noopener">Enrol on WhatsApp</a></div>
+<details><summary>What you get</summary><ul><li>Works in gold, forex and more</li><li>Live trading sessions</li><li>Community access</li></ul></details>
+</article>
+<article class="card silver">
+<div class="say"><img src="assets/symbol-metallic.svg" width="346" height="246" alt=""><p>“I want a mentor.”</p>
+<h3>1-on-1 Mentorship</h3></div>
+<div class="get"><div class="pr"><p data-usd="200" aria-live="polite">$200</p><span><i><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="5.5"></circle><path d="M4.5 29c0-6.5 4.5-10 10.5-10s10.5 3.5 10.5 10z"></path></svg></i><b>Private<br>class</b></span></div>
 <div class="inr"><button type="button">See in today's INR rate</button><span></span></div>
-<ul style="margin: 0 0 8px; padding: 0 0 0 20px; color: #2A364C"><li>Private sessions</li><li>Flexible class timing</li><li>Topics you choose</li><li>Gold strategy included</li></ul>
-<a href="tel:+918848762125" style="margin-top: auto; padding: 15px 20px; border-radius: 8px; background: #0B1426; color: #ffffff; font-weight: 700; text-align: center">Call for details</a></div>
+<a href="tel:+918848762125">Call for details</a></div>
+<details><summary>What you get</summary><ul><li>Private sessions</li><li>Flexible class timing</li><li>Topics you choose</li><li>Strategy for every market</li></ul></details>
+</article>
 </div>
-</div>
+<div class="dots"><button type="button" aria-label="Show Basics to Advanced"></button><button type="button" aria-label="Show Advanced Market Mastering"></button><button type="button" aria-label="Show 1-on-1 Mentorship"></button></div>
 </section>
 
 <section id="students" style="background: #0B1426; color: #F5F7FA; overflow: hidden">
