@@ -1,7 +1,10 @@
-// Rupee price on the program cards. Prices are set in dollars; the rate is fetched when the page opens.
-// If no rate can be loaded, the button is removed and only the dollar price shows.
+// Currency switch above the program cards. Prices are set in dollars; the rate is fetched when the page opens.
+// The switch stays hidden until a rate has loaded, so without one only the dollar prices show.
 (() => {
-  const boxes = [...document.querySelectorAll('#programs .inr')];
+  const box = document.querySelector('#programs .cur');
+  if (!box) return;
+  const [dollars, rupees] = box.children;
+  const prices = [...document.querySelectorAll('#programs [data-usd]')];
   const get = async (url, pick) => {
     const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
     if (!res.ok) throw new Error(res.status);
@@ -11,23 +14,20 @@
   };
   get('https://api.frankfurter.dev/v2/rate/usd/inr', d => d.rate)
     .catch(() => get('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json', d => d.usd.inr))
-    .then(rate => boxes.forEach(box => {
-      const price = box.parentNode.querySelector('[data-usd]');
-      const [button, note] = box.children;
-      const usd = Number(price.dataset.usd);
-      let rupees = false;
-      button.addEventListener('click', () => {
-        rupees = !rupees;
-        price.textContent = rupees ? '₹' + Math.round(usd * rate).toLocaleString('en-IN') : '$' + usd;
-        price.classList.toggle('rs', rupees); // smaller on phones, so the card keeps its size
-        const [from, to] = button.querySelectorAll('b');
-        from.textContent = rupees ? '₹' : '$';
-        to.textContent = rupees ? '$' : '₹';
-        button.title = rupees ? 'See in dollars' : "See in today's INR rate";
-        button.setAttribute('aria-label', button.title);
-        note.textContent = rupees ? 'At $1 = ₹' + rate.toFixed(2) : '';
-      });
+    .then(rate => {
+      const show = inr => {
+        dollars.setAttribute('aria-pressed', !inr);
+        rupees.setAttribute('aria-pressed', inr);
+        for (const price of prices) {
+          const usd = Number(price.dataset.usd);
+          price.textContent = inr ? '₹' + Math.round(usd * rate).toLocaleString('en-IN') : '$' + usd;
+          price.classList.toggle('rs', inr); // smaller on phones, so the card keeps its size
+        }
+      };
+      dollars.addEventListener('click', () => show(false));
+      rupees.addEventListener('click', () => show(true));
+      rupees.title = 'Today $1 = ₹' + rate.toFixed(2);
       box.classList.add('on');
-    }))
-    .catch(() => boxes.forEach(box => box.remove()));
+    })
+    .catch(() => {});
 })();
