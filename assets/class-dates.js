@@ -24,6 +24,13 @@
   };
   const words = day => { const d = new Date(day); return `${d.getUTCDate()} ${names[d.getUTCMonth()]}`; };
 
+  // Circle timer: the biggest unit sits inside the circle, the rest runs beside it. The circle empties over 4 weeks
+  const ring = s => {
+    const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60], sec = two(s % 60);
+    const [inside, rest] = d ? [`${d}d`, `${two(h)}:${two(m)}:${sec}`] : h ? [`${h}h`, `${two(m)}:${sec}`] : [`${m}m`, `${sec} sec`];
+    return { inside, rest, arc: Math.min(100, Math.max(2, s / (28 * 864))).toFixed(1) };
+  };
+
   // What one card should say at this moment
   const say = ({ week, days }, now) => {
     const here = now + INDIA, today = Math.floor(here / DAY) * DAY, t = new Date(here);
@@ -36,7 +43,7 @@
       state: wait === 0 ? 'last' : wait <= 7 ? 'near' : 'calm',
       small: 'Next class', big: wait === 0 ? 'Today' : words(c),
       // with a class time: a running timer. Without one: days only
-      timer: plan.time ? [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60] : null,
+      timer: plan.time ? ring(s) : null,
       label: plan.time || wait === 0 ? '' : wait === 1 ? 'Tomorrow' : 'Starts in',
       left: plan.time || wait < 2 ? '' : `${wait} days`,
       join: wait === 0 ? "Join today's class" : `Join the ${words(c)} class`,
@@ -48,7 +55,7 @@
     const card = box.closest('.card');
     const timer = document.createElement('div');
     timer.className = 't';
-    timer.innerHTML = ['Days', 'Hrs', 'Min', 'Sec'].map(unit => `<span><strong></strong>${unit}</span>`).join('');
+    timer.innerHTML = '<svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="22" pathLength="100" transform="rotate(-90 25 25)"/></svg><strong></strong><span>Starts in<strong></strong></span>';
     timer.hidden = true;
     box.querySelector('.b').append(timer);
     return { box, timer, one: plan.classes[box.dataset.class], join: card.querySelector('.get>a span'), close: card.querySelector('.close'),
@@ -62,8 +69,12 @@
       if (s.box.dataset.state !== it.state) s.box.dataset.state = it.state;
       for (const part of ['small', 'big', 'label', 'left', 'join', 'close']) put(s[part], it[part]);
       s.timer.hidden = !it.timer;
-      if (it.timer) it.timer.forEach((n, i) => put(s.timer.children[i].firstChild, two(n)));
-      s.timer.firstChild.hidden = !!it.timer && it.timer[0] === 0; // no "00 Days" on the last day
+      if (it.timer) {
+        const [inside, rest] = s.timer.querySelectorAll('strong');
+        put(inside, it.timer.inside);
+        put(rest, it.timer.rest);
+        s.timer.querySelectorAll('circle')[1].setAttribute('stroke-dasharray', `${it.timer.arc} 100`);
+      }
     }
   };
   draw();
