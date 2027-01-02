@@ -19,7 +19,12 @@
       button.addEventListener('click', () => {
         rupees = !rupees;
         price.textContent = rupees ? '₹' + Math.round(usd * rate).toLocaleString('en-IN') : '$' + usd;
-        button.textContent = rupees ? 'See in dollars' : "See in today's INR rate";
+        price.classList.toggle('rs', rupees); // smaller on phones, so the card keeps its size
+        const [from, to] = button.querySelectorAll('b');
+        from.textContent = rupees ? '₹' : '$';
+        to.textContent = rupees ? '$' : '₹';
+        button.title = rupees ? 'See in dollars' : "See in today's INR rate";
+        button.setAttribute('aria-label', button.title);
         note.textContent = rupees ? 'At $1 = ₹' + rate.toFixed(2) : '';
       });
       box.classList.add('on');
