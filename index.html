@@ -133,6 +133,11 @@ h1,h2,h3{text-wrap:balance}
 #programs .stub .b{text-align:right;font-variant-numeric:tabular-nums}
 #programs .stub .b small:empty,#programs .stub .b b:empty{display:none}
 #programs .stub[data-state=last] .b b{font-size:25px;color:#1537A8}
+#programs .t{display:flex;gap:14px}
+#programs .t[hidden],#programs .t [hidden]{display:none}
+#programs .t span{min-width:28px;text-align:center;font-size:13px;color:#46536B}
+#programs .t strong{display:block;font-size:22px;line-height:1.15;font-weight:900;color:#0B1426}
+#programs .t span:last-child strong{color:#2855E8}
 #programs .stub .a b.pick,#programs .stub[data-state=live] .a b{font-size:21px;line-height:1.25;letter-spacing:0}
 #programs .stub[data-state=live] .a{display:flex;flex-direction:column-reverse}
 #programs .stub svg{flex:none;width:34px}
@@ -142,10 +147,10 @@ h1,h2,h3{text-wrap:balance}
 #programs .stub[data-state=live] .b{display:none}
 @keyframes live{to{transform:scale(2.6);opacity:0}}
 @media (max-width:820px){#programs .stub{margin:4px -24px 0;padding-inline:24px}#programs .card{grid-template:"say" "get" "more" "stub"/minmax(0,1fr);padding:26px 24px 0;border-radius:24px}#programs .slide{gap:14px;padding-top:24px}#programs .say img{width:72px;margin:0 0 14px -9px}#programs .say p{font-size:25px}#programs h3{margin-top:4px;font-size:18px}#programs .get{padding-top:16px}#programs .pr p{font-size:40px}#programs details{margin-top:4px}#programs .call{grid-area:more;align-self:start;justify-self:end;margin:4px 0 0;padding:0}}
-@media (max-width:480px){#programs .top{flex-wrap:wrap;gap:0}#programs .top>div:first-child{width:100%}#programs h2{font-size:26px}#programs .cur{margin:0 0 -12px}#programs .pr{margin-bottom:22px}#programs .pr .rs{font-size:31px;line-height:40px}#programs .arrows{display:none}#programs .pr{gap:8px 9px}#programs .pr span{gap:6px;font-size:12.5px}#programs .pr svg{width:22px;height:22px}#programs .card{padding-inline:22px}#programs .stub{margin-inline:-22px;padding-inline:22px}#programs .stub{gap:8px}#programs .stub .a b{font-size:29px}#programs .stub[data-state=last] .b b{font-size:22px}#programs .get>a{gap:7px;min-height:52px;padding:5px 5px 5px 13px;font-size:16px}#programs .get>a svg{width:20px;height:20px}#programs .get>a i{width:42px;height:42px}}
+@media (max-width:480px){#programs .top{flex-wrap:wrap;gap:0}#programs .top>div:first-child{width:100%}#programs h2{font-size:26px}#programs .cur{margin:0 0 -12px}#programs .pr{margin-bottom:22px}#programs .pr .rs{font-size:31px;line-height:40px}#programs .arrows{display:none}#programs .pr{gap:8px 9px}#programs .pr span{gap:6px;font-size:12.5px}#programs .pr svg{width:22px;height:22px}#programs .card{padding-inline:22px}#programs .stub{margin-inline:-22px;padding-inline:22px}#programs .stub{gap:8px}#programs .stub .a b{font-size:29px}#programs .t{gap:8px}#programs .t strong{font-size:19px}#programs .t span{min-width:26px;font-size:12px}#programs .stub[data-state=last] .b b{font-size:22px}#programs .get>a{gap:7px;min-height:52px;padding:5px 5px 5px 13px;font-size:16px}#programs .get>a svg{width:20px;height:20px}#programs .get>a i{width:42px;height:42px}}
 @media (max-width:389px){#programs .get>a>svg{display:none}#programs .get>a{padding-left:16px}}
 @media (max-width:349px){#programs .get>a i{display:none}#programs .get>a{padding:5px 8px;text-align:center}}
-@media (max-width:389px){#programs .close{text-wrap:balance}#programs .stub{gap:4px}#programs .stub .a b{font-size:23px}#programs .stub b{font-size:16px}#programs .stub small{font-size:14px}#programs .stub[data-state=last] .b b{font-size:18px}#programs .stub[data-state=live] .a b,#programs .stub .a b.pick{font-size:19px}#programs .close{font-size:14px}}
+@media (max-width:389px){#programs .close{text-wrap:balance}#programs .stub{gap:4px}#programs .stub .a b{font-size:23px}#programs .t{gap:4px}#programs .t strong{font-size:17px}#programs .t span{min-width:24px;font-size:11.5px}#programs .stub b{font-size:16px}#programs .stub small{font-size:14px}#programs .stub[data-state=last] .b b{font-size:18px}#programs .stub[data-state=live] .a b,#programs .stub .a b.pick{font-size:19px}#programs .close{font-size:14px}}
 @media (min-width:481px) and (max-width:820px){#programs .card{flex-basis:min(84%,420px)}}
 #programs .dots{display:flex;justify-content:center;margin-top:-20px}
 #programs .dots button{display:grid;place-items:center;width:44px;height:44px}
@@ -155,7 +160,7 @@ h1,h2,h3{text-wrap:balance}
 </style>
 <script>try{if(sessionStorage.fxIntro)document.documentElement.className="seen";sessionStorage.fxIntro=1}catch(e){}</script>
 <script src="assets/slide.js?v=1" defer></script>
-<script src="assets/class-dates.js?v=1" defer></script>
+<script src="assets/class-dates.js?v=2" defer></script>
 <script src="assets/inr.js?v=4" defer></script>
 <script src="assets/count.js?v=1" defer></script>
 </head>

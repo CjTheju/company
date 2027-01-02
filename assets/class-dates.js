@@ -3,7 +3,7 @@
 (() => {
   const plan = {
     firstDay: 1,   // week 1 begins on the month's first Monday (0 Sunday, 1 Monday ... 6 Saturday)
-    time: '',      // class time such as '20:00'. Empty: the strip counts in days only
+    time: '',      // class time such as '20:00'. Empty: no timer, the strip counts in days only
     move: {},      // a month that does not follow the plan: '2027-04': '2027-04-12' starts April's week 1 on the 12th
     classes: {
       basics: { week: 1, days: 12 },   // week 1 and week 2, Monday to the second Friday
@@ -32,13 +32,13 @@
     const next = words(after);
     if (c + clock <= here) return { state: 'live', small: `Next one: ${next}`, big: 'Class is going on', join: `Join the ${next} class`, close: '' };
     const wait = (c - today) / DAY, s = Math.ceil((c + clock - here) / 1000);
-    const timer = `${s >= 86400 ? Math.floor(s / 86400) + 'd ' : ''}${two(Math.floor(s / 3600) % 24)}h ${two(Math.floor(s / 60) % 60)}m ${two(s % 60)}s`;
     return {
       state: wait === 0 ? 'last' : wait <= 7 ? 'near' : 'calm',
       small: 'Next class', big: wait === 0 ? 'Today' : words(c),
-      label: wait === 1 ? 'Tomorrow' : wait === 0 && !plan.time ? '' : 'Starts in',
-      // the running seconds begin in the last 7 days
-      left: wait > 7 || !plan.time ? (wait > 1 ? `${wait} days` : '') : timer,
+      // with a class time: a running timer. Without one: days only
+      timer: plan.time ? [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60] : null,
+      label: plan.time || wait === 0 ? '' : wait === 1 ? 'Tomorrow' : 'Starts in',
+      left: plan.time || wait < 2 ? '' : `${wait} days`,
       join: wait === 0 ? "Join today's class" : `Join the ${words(c)} class`,
       close: wait === 0 ? `Slots close today. Next: ${next}` : wait <= 7 ? 'Slots will close soon' : '',
     };
@@ -46,7 +46,12 @@
 
   const strips = [...document.querySelectorAll('#programs .stub[data-class]')].map(box => {
     const card = box.closest('.card');
-    return { box, one: plan.classes[box.dataset.class], join: card.querySelector('.get>a span'), close: card.querySelector('.close'),
+    const timer = document.createElement('div');
+    timer.className = 't';
+    timer.innerHTML = ['Days', 'Hrs', 'Min', 'Sec'].map(unit => `<span><strong></strong>${unit}</span>`).join('');
+    timer.hidden = true;
+    box.querySelector('.b').append(timer);
+    return { box, timer, one: plan.classes[box.dataset.class], join: card.querySelector('.get>a span'), close: card.querySelector('.close'),
       small: box.querySelector('.a small'), big: box.querySelector('.a b'), label: box.querySelector('.b small'), left: box.querySelector('.b b') };
   });
   const put = (el, text = '') => { if (el.textContent !== text) el.textContent = text; };
@@ -56,6 +61,9 @@
       const it = say(s.one, now);
       if (s.box.dataset.state !== it.state) s.box.dataset.state = it.state;
       for (const part of ['small', 'big', 'label', 'left', 'join', 'close']) put(s[part], it[part]);
+      s.timer.hidden = !it.timer;
+      if (it.timer) it.timer.forEach((n, i) => put(s.timer.children[i].firstChild, two(n)));
+      s.timer.firstChild.hidden = !!it.timer && it.timer[0] === 0; // no "00 Days" on the last day
     }
   };
   draw();
