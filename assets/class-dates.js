@@ -3,7 +3,7 @@
 (() => {
   const plan = {
     firstDay: 1,   // week 1 begins on the month's first Monday (0 Sunday, 1 Monday ... 6 Saturday)
-    time: '',      // class time such as '20:00'. Empty: no timer, the strip counts in days only
+    time: '',      // class time such as '20:00'. Empty: the circle counts in days only, without a running clock
     move: {},      // a month that does not follow the plan: '2027-04': '2027-04-12' starts April's week 1 on the 12th
     classes: {
       basics: { week: 1, days: 12 },   // week 1 and week 2, Monday to the second Friday
@@ -25,10 +25,11 @@
   const words = day => { const d = new Date(day); return `${d.getUTCDate()} ${names[d.getUTCMonth()]}`; };
 
   // Circle timer: the biggest unit sits inside the circle, the rest runs beside it. The circle empties over 4 weeks
+  const arc = days => Math.min(100, Math.max(2, days / 28 * 100)).toFixed(1);
   const ring = s => {
     const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60], sec = two(s % 60);
     const [inside, rest] = d ? [`${d}d`, `${two(h)}:${two(m)}:${sec}`] : h ? [`${h}h`, `${two(m)}:${sec}`] : [`${m}m`, `${sec} sec`];
-    return { inside, rest, arc: Math.min(100, Math.max(2, s / (28 * 864))).toFixed(1) };
+    return { inside, rest, arc: arc(s / 86400) };
   };
 
   // What one card should say at this moment
@@ -42,10 +43,8 @@
     return {
       state: wait === 0 ? 'last' : wait <= 7 ? 'near' : 'calm',
       small: 'Next class', big: wait === 0 ? 'Today' : words(c),
-      // with a class time: a running timer. Without one: days only
-      timer: plan.time ? ring(s) : null,
-      label: plan.time || wait === 0 ? '' : wait === 1 ? 'Tomorrow' : 'Starts in',
-      left: plan.time || wait < 2 ? '' : `${wait} days`,
+      // without a class time: days only, and nothing on the day itself
+      timer: plan.time ? ring(s) : wait ? { inside: `${wait}d`, rest: wait === 1 ? '1 day' : `${wait} days`, arc: arc(wait) } : null,
       join: wait === 0 ? "Join today's class" : `Join the ${words(c)} class`,
       close: wait === 0 ? `Slots close today. Next: ${next}` : wait <= 7 ? 'Slots will close soon' : '',
     };
@@ -59,7 +58,7 @@
     timer.hidden = true;
     box.querySelector('.b').append(timer);
     return { box, timer, one: plan.classes[box.dataset.class], join: card.querySelector('.get>a span'), close: card.querySelector('.close'),
-      small: box.querySelector('.a small'), big: box.querySelector('.a b'), label: box.querySelector('.b small'), left: box.querySelector('.b b') };
+      small: box.querySelector('.a small'), big: box.querySelector('.a b') };
   });
   const put = (el, text = '') => { if (el.textContent !== text) el.textContent = text; };
   const draw = () => {
@@ -67,7 +66,7 @@
     for (const s of strips) {
       const it = say(s.one, now);
       if (s.box.dataset.state !== it.state) s.box.dataset.state = it.state;
-      for (const part of ['small', 'big', 'label', 'left', 'join', 'close']) put(s[part], it[part]);
+      for (const part of ['small', 'big', 'join', 'close']) put(s[part], it[part]);
       s.timer.hidden = !it.timer;
       if (it.timer) {
         const [inside, rest] = s.timer.querySelectorAll('strong');
